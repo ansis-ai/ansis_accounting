@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_ansis_reports" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.ansis.account.reports</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="40"/>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='dynamic_report']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//setting[@id='dynamic_report']" position="after">
+                <setting id="ansis_deferred_accounting_setting" string="Deferred Accounting"
+                         groups="account.group_account_manager"
+                         help="Configure journal and balance-sheet accounts for inline deferred revenues and expenses">
+                    <div class="content-group">
+                        <div class="row mt8">
+                            <label for="deferred_journal_id" class="col-lg-4 o_light_label"/>
+                            <field name="deferred_journal_id" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="deferred_expense_account_id" class="col-lg-4 o_light_label"/>
+                            <field name="deferred_expense_account_id" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="deferred_revenue_account_id" class="col-lg-4 o_light_label"/>
+                            <field name="deferred_revenue_account_id" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="generate_deferred_expense_entries_method" class="col-lg-4 o_light_label"/>
+                            <field name="generate_deferred_expense_entries_method" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="generate_deferred_revenue_entries_method" class="col-lg-4 o_light_label"/>
+                            <field name="generate_deferred_revenue_entries_method" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="deferred_amount_computation" class="col-lg-4 o_light_label"/>
+                            <field name="deferred_amount_computation" class="col-lg-8"/>
+                        </div>
+                    </div>
+                </setting>
+                <setting id="ansis_revaluation_setting" string="Currency Revaluation"
+                         groups="account.group_account_manager"
+                         help="Default journal and gain/loss accounts for unrealized FX revaluation">
+                    <div class="content-group">
+                        <div class="row mt8">
+                            <label for="account_revaluation_journal_id" class="col-lg-4 o_light_label"/>
+                            <field name="account_revaluation_journal_id" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="account_revaluation_expense_account_id" class="col-lg-4 o_light_label"/>
+                            <field name="account_revaluation_expense_account_id" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="account_revaluation_income_account_id" class="col-lg-4 o_light_label"/>
+                            <field name="account_revaluation_income_account_id" class="col-lg-8"/>
+                        </div>
+                    </div>
+                </setting>
+                <setting id="ansis_tax_reminder_setting" string="Tax Return Periodicity"
+                         groups="account.group_account_manager"
+                         help="Schedule automatic tax filing reminder activities per period">
+                    <div class="content-group">
+                        <div class="row mt8">
+                            <label for="account_tax_periodicity" class="col-lg-4 o_light_label"/>
+                            <field name="account_tax_periodicity" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="account_tax_periodicity_reminder_day" class="col-lg-4 o_light_label"/>
+                            <field name="account_tax_periodicity_reminder_day" class="col-lg-8"/>
+                        </div>
+                        <div class="row mt8">
+                            <label for="account_tax_next_activity_date" class="col-lg-4 o_light_label"/>
+                            <field name="account_tax_next_activity_date" class="col-lg-8"/>
+                        </div>
+                    </div>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+</odoo>

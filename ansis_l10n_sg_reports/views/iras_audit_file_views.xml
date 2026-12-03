@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_action_iras_audit_file"
+              name="IRAS Audit File (IAF)"
+              parent="ansis_account_reports.account_reports_audit_reports_menu"
+              action="action_open_iras_audit_file"
+              groups="account.group_account_readonly"
+              sequence="30"/>
+</odoo>

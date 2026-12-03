@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Follow-up Levels List & Form -->
+    <record id="view_account_followup_line_list" model="ir.ui.view">
+        <field name="name">account_followup.followup.line.list</field>
+        <field name="model">account_followup.followup.line</field>
+        <field name="arch" type="xml">
+            <list string="Follow-up Levels" editable="bottom">
+                <field name="name"/>
+                <field name="delay"/>
+                <field name="send_email"/>
+                <field name="send_sms"/>
+                <field name="create_activity"/>
+                <field name="auto_execute"/>
+                <field name="mail_template_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_account_followup_line_form" model="ir.ui.view">
+        <field name="name">account_followup.followup.line.form</field>
+        <field name="model">account_followup.followup.line</field>
+        <field name="arch" type="xml">
+            <form string="Follow-up Level">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="delay"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="send_email"/>
+                            <field name="mail_template_id" invisible="not send_email"/>
+                            <field name="send_sms"/>
+                            <field name="create_activity"/>
+                            <field name="activity_summary" invisible="not create_activity"/>
+                            <field name="auto_execute"/>
+                        </group>
+                    </group>
+                    <field name="activity_note" invisible="not create_activity"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_account_followup_line" model="ir.actions.act_window">
+        <field name="name">Follow-up Levels</field>
+        <field name="res_model">account_followup.followup.line</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Partner Follow-up Fields -->
+    <record id="view_partner_followup_form" model="ir.ui.view">
+        <field name="name">res.partner.followup.form.inherit</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="account.view_partner_property_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='accounting_automation']" position="after">
+                <group string="Payment Follow-ups" name="payment_followups" groups="account.group_account_readonly">
+                    <field name="followup_status"/>
+                    <field name="followup_line_id"/>
+                    <field name="total_due"/>
+                    <field name="total_overdue"/>
+                    <field name="followup_reminder_type"/>
+                    <field name="followup_next_action_date"/>
+                    <field name="followup_responsible_id"/>
+                    <button name="action_open_followup"
+                            type="object"
+                            string="Open Follow-up"
+                            class="btn-link ps-0"/>
+                    <button name="action_open_manual_reminder"
+                            type="object"
+                            string="Send Follow-up"
+                            class="btn-link ps-2"/>
+                    <button name="action_print_followup_letter"
+                            type="object"
+                            string="Print Letter (PDF)"
+                            class="btn-link ps-2"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Follow-up Menus -->
+    <menuitem id="menu_action_report_followup"
+              name="Follow-up Reports"
+              parent="account.account_reports_partners_reports_menu"
+              action="action_open_report_followup"
+              groups="account.group_account_readonly"
+              sequence="4"/>
+
+    <menuitem id="menu_finance_receivables_followup"
+              name="Follow-up Reports"
+              parent="account.menu_finance_receivables"
+              action="action_open_report_followup"
+              groups="account.group_account_readonly"
+              sequence="20"/>
+
+    <menuitem id="menu_action_account_followup_line"
+              name="Follow-up Levels"
+              parent="account.account_invoicing_menu"
+              action="action_account_followup_line"
+              groups="account.group_account_manager"
+              sequence="10"/>
+</odoo>

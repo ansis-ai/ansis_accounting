@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ansis_account_reports.AccountReportViewer">
+        <div class="o_ansis_account_report d-flex flex-column h-100">
+            <!-- Control Toolbar -->
+            <div class="o_ansis_report_toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <h4 class="mb-0 fw-bold" t-esc="state.reportName"/>
+                    <select t-if="(state.options?.available_variants || []).length &gt; 1"
+                            class="form-select form-select-sm w-auto"
+                            t-att-value="state.options?.selected_variant_id"
+                            t-on-change="onVariantChange">
+                        <t t-foreach="state.options.available_variants" t-as="v" t-key="v.id">
+                            <option t-att-value="v.id" t-esc="v.name"/>
+                        </t>
+                    </select>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2" t-if="state.options">
+                    <!-- Date Preset & Custom Dates -->
+                    <select class="form-select form-select-sm w-auto"
+                            t-att-value="state.options.date.filter || 'custom'"
+                            t-on-change="onDatePresetChange">
+                        <option value="this_month">This Month</option>
+                        <option value="this_quarter">This Quarter</option>
+                        <option value="this_year">This Financial Year</option>
+                        <option value="today">Today</option>
+                        <option value="last_month">Last Month</option>
+                        <option value="last_quarter">Last Quarter</option>
+                        <option value="last_year">Last Financial Year</option>
+                        <option value="custom">Custom</option>
+                    </select>
+
+                    <input t-if="state.options.filters_config.date_range"
+                           type="date"
+                           class="form-control form-control-sm w-auto"
+                           t-model="state.options.date.date_from"
+                           t-on-change="onCustomDateChange"/>
+                    <input type="date"
+                           class="form-control form-control-sm w-auto"
+                           t-model="state.options.date.date_to"
+                           t-on-change="onCustomDateChange"/>
+
+                    <!-- Period Comparison -->
+                    <select t-if="state.options.filters_config.period_comparison"
+                            class="form-select form-select-sm w-auto"
+                            t-att-value="state.options.comparison.filter"
+                            t-on-change="onComparisonChange">
+                        <option value="no_comparison">No Comparison</option>
+                        <option value="previous_period">Previous Period</option>
+                        <option value="same_last_year">Same Period Last Year</option>
+                    </select>
+
+                    <!-- Journal Filter -->
+                    <select t-if="state.options.filters_config.journals"
+                            class="form-select form-select-sm w-auto"
+                            t-on-change="onJournalFilterChange">
+                        <option value="">All Journals</option>
+                        <t t-foreach="state.options.journals" t-as="j" t-key="j.id">
+                            <option t-att-value="j.id" t-esc="j.name"/>
+                        </t>
+                    </select>
+
+                    <!-- Analytic Filter -->
+                    <select t-if="state.options.filters_config.analytic and (state.options.analytic_accounts || []).length"
+                            class="form-select form-select-sm w-auto"
+                            t-att-value="(state.options.analytic_account_ids || [])[0] || ''"
+                            t-on-change="onAnalyticFilterChange">
+                        <option value="">All Analytics</option>
+                        <t t-foreach="state.options.analytic_accounts" t-as="aa" t-key="aa.id">
+                            <option t-att-value="aa.id" t-esc="aa.name"/>
+                        </t>
+                    </select>
+
+                    <!-- Financial Budget Filter -->
+                    <select t-if="state.options.filters_config.budgets and (state.options.available_budgets || []).length"
+                            class="form-select form-select-sm w-auto"
+                            t-att-value="(state.options.selected_budget_ids || [])[0] || ''"
+                            t-on-change="onBudgetFilterChange">
+                        <option value="">No Budget</option>
+                        <t t-foreach="state.options.available_budgets" t-as="b" t-key="b.id">
+                            <option t-att-value="b.id" t-esc="b.name"/>
+                        </t>
+                    </select>
+
+                    <!-- Account Type Filter -->
+                    <select t-if="state.options.filters_config.account_type"
+                            class="form-select form-select-sm w-auto"
+                            t-att-value="state.options.account_type"
+                            t-on-change="onAccountTypeChange">
+                        <option value="both">Receivable &amp; Payable</option>
+                        <option value="receivable">Receivable Only</option>
+                        <option value="payable">Payable Only</option>
+                    </select>
+
+                    <!-- Option Toggles -->
+                    <button t-if="state.options.filters_config.show_draft"
+                            type="button"
+                            t-attf-class="btn btn-sm {{state.options.all_entries ? 'btn-primary' : 'btn-outline-secondary'}}"
+                            t-on-click="() => this.toggleOption('all_entries')">
+                        Include Drafts
+                    </button>
+                    <button t-if="state.options.filters_config.unfold_all"
+                            type="button"
+                            t-attf-class="btn btn-sm {{state.options.unfold_all ? 'btn-primary' : 'btn-outline-secondary'}}"
+                            t-on-click="() => this.toggleOption('unfold_all')">
+                        Unfold All
+                    </button>
+                    <button t-if="state.options.filters_config.hide_0_lines"
+                            type="button"
+                            t-attf-class="btn btn-sm {{state.options.hide_0_lines ? 'btn-primary' : 'btn-outline-secondary'}}"
+                            t-on-click="() => this.toggleOption('hide_0_lines')">
+                        Hide Zero Lines
+                    </button>
+
+                    <!-- Search -->
+                    <input t-if="state.options.filters_config.search_bar"
+                           type="text"
+                           class="form-control form-control-sm o_ansis_report_search"
+                           placeholder="Filter lines..."
+                           t-model="state.searchText"
+                           t-on-change="onSearchChange"/>
+
+                    <!-- Custom Handler Buttons -->
+                    <t t-foreach="state.customButtons" t-as="btn" t-key="btn.key">
+                        <button type="button"
+                                t-attf-class="btn btn-sm {{btn.primary ? 'btn-primary' : 'btn-outline-primary'}}"
+                                t-on-click="() => this.runCustomButton(btn.key)">
+                            <t t-esc="btn.name"/>
+                        </button>
+                    </t>
+
+                    <!-- Exports -->
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary"
+                                t-on-click="() => this.downloadExport('pdf')">
+                            <i class="fa fa-file-pdf-o me-1"/>PDF
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary"
+                                t-on-click="() => this.downloadExport('xlsx')">
+                            <i class="fa fa-file-excel-o me-1"/>XLSX
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary"
+                                t-on-click="openSendWizard">
+                            <i class="fa fa-envelope-o me-1"/>Email
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Report Table -->
+            <div class="flex-grow-1 overflow-auto p-3">
+                <div t-if="state.loading" class="p-4 text-center text-muted">
+                    Computing report...
+                </div>
+                <div t-else="" class="table-responsive border rounded">
+                    <table class="table table-sm table-hover mb-0 align-middle">
+                        <thead class="o_ansis_report_thead">
+                            <tr>
+                                <th class="ps-3">Line</th>
+                                <t t-foreach="state.columns" t-as="col" t-key="col_index">
+                                    <th class="text-end text-nowrap pe-3">
+                                        <div t-esc="col.name"/>
+                                        <small t-if="(state.options?.column_groups || []).length &gt; 1 &amp;&amp; !col.is_growth"
+                                               class="text-muted fw-normal"
+                                               t-esc="col.column_group_label"/>
+                                    </th>
+                                </t>
+                                <th style="width: 48px;"/>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-if="!state.lines.length">
+                                <td t-att-colspan="state.columns.length + 2" class="text-center text-muted py-4">
+                                    No data for the selected period and filters.
+                                </td>
+                            </tr>
+                            <t t-foreach="state.lines" t-as="line" t-key="line.id">
+                                <tr t-attf-class="o_ansis_report_row level-{{line.level || 0}} {{(line.level || 0) &lt;= 1 ? 'fw-bold' : ''}}">
+                                    <td t-attf-style="padding-left: {{12 + (line.level || 0) * 18}}px;">
+                                        <span t-if="line.unfoldable"
+                                              class="o_ansis_fold_btn me-2"
+                                              t-on-click="() => this.toggleFold(line)">
+                                            <i t-attf-class="fa {{line.unfolded ? 'fa-caret-down' : 'fa-caret-right'}}"/>
+                                        </span>
+                                        <span t-att-class="line.unfoldable ? 'cursor-pointer' : ''"
+                                              t-on-click="() => this.toggleFold(line)"
+                                              t-esc="line.name"/>
+                                    </td>
+                                    <t t-foreach="line.columns || []" t-as="cell" t-key="cell_index">
+                                        <td t-attf-class="text-end text-nowrap pe-3 {{cell.auditable ? 'o_ansis_auditable' : ''}}"
+                                            t-on-click="() => this.openAuditCell(line, cell)"
+                                            t-esc="cell.name"/>
+                                    </t>
+                                    <td class="text-end pe-2">
+                                        <button type="button"
+                                                class="btn btn-sm btn-link p-0 text-muted"
+                                                title="Annotations"
+                                                t-on-click="() => this.openAnnotationModal(line)">
+                                            <i class="fa fa-comment-o"/>
+                                            <span t-if="(state.annotations[line.id] || []).length"
+                                                  class="badge text-bg-info ms-1"
+                                                  t-esc="(state.annotations[line.id] || []).length"/>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Audit Annotation Modal -->
+            <div t-if="state.annotationModal.open" class="modal d-block o_ansis_report_modal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">
+                                Notes: <span t-esc="state.annotationModal.lineName"/>
+                            </h5>
+                            <button type="button" class="btn-close" t-on-click="() => state.annotationModal.open = false"/>
+                        </div>
+                        <div class="modal-body">
+                            <div class="list-group mb-3">
+                                <t t-foreach="state.annotations[state.annotationModal.lineKey] || []" t-as="ann" t-key="ann.id">
+                                    <div class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <div class="small text-muted">
+                                                <strong t-esc="ann.author"/> · <span t-esc="ann.date"/>
+                                            </div>
+                                            <div t-esc="ann.text"/>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-link text-danger p-0"
+                                                t-on-click="() => this.deleteAnnotation(ann.id)">
+                                            <i class="fa fa-trash"/>
+                                        </button>
+                                    </div>
+                                </t>
+                            </div>
+                            <textarea class="form-control form-control-sm" rows="3"
+                                      placeholder="Add audit note..."
+                                      t-model="state.annotationModal.text"/>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-sm btn-secondary"
+                                    t-on-click="() => state.annotationModal.open = false">Close</button>
+                            <button type="button" class="btn btn-sm btn-primary"
+                                    t-on-click="saveAnnotation">Save Note</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

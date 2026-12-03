@@ -1,0 +1,11 @@
+.DS_Store
+*.pyc
+__pycache__/
+.ruff_cache/
+.cache/
+site/
+*.swp
+*~
+.idea/
+.vscode/
+*.egg-info/

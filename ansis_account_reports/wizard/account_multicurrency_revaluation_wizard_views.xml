@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_multicurrency_revaluation_wizard_form" model="ir.ui.view">
+        <field name="name">account.multicurrency.revaluation.wizard.form</field>
+        <field name="model">account.multicurrency.revaluation.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Unrealized Currency Revaluation">
+                <group>
+                    <group>
+                        <field name="company_id" invisible="1"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="date"/>
+                        <field name="reversal_date"/>
+                        <field name="journal_id"/>
+                    </group>
+                    <group>
+                        <field name="expense_provision_account_id"/>
+                        <field name="income_provision_account_id"/>
+                        <field name="total_adjustment"/>
+                    </group>
+                </group>
+                <field name="line_ids" nolabel="1">
+                    <list editable="bottom" create="0" delete="0">
+                        <field name="company_currency_id" column_invisible="1"/>
+                        <field name="currency_id" column_invisible="1"/>
+                        <field name="account_id" readonly="1"/>
+                        <field name="balance_currency" readonly="1"/>
+                        <field name="balance_operation" readonly="1"/>
+                        <field name="balance_current" readonly="1"/>
+                        <field name="adjustment" readonly="1"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="create_entries" string="Create Entries" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

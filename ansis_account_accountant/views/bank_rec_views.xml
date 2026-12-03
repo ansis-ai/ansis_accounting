@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_bank_reconciliation" model="ir.actions.client">
+        <field name="name">Bank Reconciliation</field>
+        <field name="tag">ansis_bank_reconciliation</field>
+    </record>
+</odoo>

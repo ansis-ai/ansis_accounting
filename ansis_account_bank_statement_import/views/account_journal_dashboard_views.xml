@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_journal_dashboard_kanban_view_ansis_import" model="ir.ui.view">
+        <field name="name">account.journal.dashboard.kanban.ansis.import</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="account.account_journal_dashboard_kanban_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='bank_cash_buttons']" position="inside">
+                <button type="object"
+                        name="action_import_bank_statement"
+                        class="btn btn-secondary"
+                        groups="account.group_account_basic">
+                    Import
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

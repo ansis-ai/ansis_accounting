@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Reporting -> Statement Reports -->
+    <menuitem id="menu_action_report_balance_sheet"
+              name="Balance Sheet"
+              parent="account.account_reports_legal_statements_menu"
+              action="action_open_report_balance_sheet"
+              groups="account.group_account_readonly"
+              sequence="1"/>
+    <menuitem id="menu_action_report_profit_and_loss"
+              name="Profit and Loss"
+              parent="account.account_reports_legal_statements_menu"
+              action="action_open_report_profit_and_loss"
+              groups="account.group_account_readonly"
+              sequence="2"/>
+    <menuitem id="menu_action_report_cash_flow"
+              name="Cash Flow Statement"
+              parent="account.account_reports_legal_statements_menu"
+              action="action_open_report_cash_flow"
+              groups="account.group_account_readonly"
+              sequence="3"/>
+    <menuitem id="menu_action_report_tax"
+              name="Tax Report"
+              parent="account.account_reports_legal_statements_menu"
+              action="action_open_report_tax"
+              groups="account.group_account_readonly"
+              sequence="4"/>
+    <menuitem id="menu_action_report_executive_summary"
+              name="Executive Summary"
+              parent="account.account_reports_legal_statements_menu"
+              action="action_open_report_executive_summary"
+              groups="account.group_account_readonly"
+              sequence="5"/>
+
+    <!-- Reporting -> Audit Reports -->
+    <menuitem id="account_reports_audit_reports_menu"
+              name="Audit Reports"
+              parent="account.menu_finance_reports"
+              sequence="2"
+              groups="account.group_account_readonly">
+        <menuitem id="menu_action_report_general_ledger"
+                  name="General Ledger"
+                  action="action_open_report_general_ledger"
+                  sequence="1"/>
+        <menuitem id="menu_action_report_trial_balance"
+                  name="Trial Balance"
+                  action="action_open_report_trial_balance"
+                  sequence="2"/>
+        <menuitem id="menu_action_report_bank_reconciliation"
+                  name="Bank Reconciliation"
+                  action="action_open_report_bank_reconciliation"
+                  sequence="3"/>
+        <menuitem id="menu_action_report_journal_audit"
+                  name="Journal Audit"
+                  action="action_open_report_journal_audit"
+                  sequence="4"/>
+        <menuitem id="menu_action_report_multicurrency_revaluation"
+                  name="Unrealized Currency Gains/Losses"
+                  action="action_open_report_multicurrency_revaluation"
+                  sequence="5"/>
+    </menuitem>
+
+    <!-- Reporting -> Partner Reports -->
+    <menuitem id="menu_action_report_partner_ledger"
+              name="Partner Ledger"
+              parent="account.account_reports_partners_reports_menu"
+              action="action_open_report_partner_ledger"
+              groups="account.group_account_readonly"
+              sequence="1"/>
+    <menuitem id="menu_action_report_aged_receivable"
+              name="Aged Receivable"
+              parent="account.account_reports_partners_reports_menu"
+              action="action_open_report_aged_receivable"
+              groups="account.group_account_readonly"
+              sequence="2"/>
+    <menuitem id="menu_action_report_aged_payable"
+              name="Aged Payable"
+              parent="account.account_reports_partners_reports_menu"
+              action="action_open_report_aged_payable"
+              groups="account.group_account_readonly"
+              sequence="3"/>
+
+    <!-- Reporting -> Management -> Deferred Revenue / Expense -->
+    <menuitem id="menu_action_report_deferred_revenue"
+              name="Deferred Revenue"
+              parent="account.account_reports_management_menu"
+              action="action_open_report_deferred_revenue"
+              groups="account.group_account_readonly"
+              sequence="10"/>
+    <menuitem id="menu_action_report_deferred_expense"
+              name="Deferred Expense"
+              parent="account.account_reports_management_menu"
+              action="action_open_report_deferred_expense"
+              groups="account.group_account_readonly"
+              sequence="11"/>
+
+    <!-- Configuration -> Accounting -> Reporting -> Accounting Reports & Scheduled Reports -->
+    <menuitem id="menu_action_account_report_editor"
+              name="Accounting Reports"
+              parent="account.account_report_folder"
+              action="action_account_report_editor"
+              groups="account.group_account_manager"
+              sequence="1"/>
+    <menuitem id="menu_action_ansis_report_schedule"
+              name="Scheduled Reports"
+              parent="account.account_report_folder"
+              action="action_ansis_report_schedule"
+              groups="account.group_account_user"
+              sequence="5"/>
+</odoo>

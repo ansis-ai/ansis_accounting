@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Organize Accounting -> Accounting submenus -->
+    <menuitem id="menu_finance_entries_journals"
+              name="Journals"
+              parent="account.menu_finance_entries"
+              sequence="5"
+              groups="account.group_account_readonly">
+        <menuitem id="menu_action_account_moves_journal_sales"
+                  action="account.action_account_moves_journal_sales"
+                  sequence="1"/>
+        <menuitem id="menu_action_account_moves_journal_purchase"
+                  action="account.action_account_moves_journal_purchase"
+                  sequence="2"/>
+        <menuitem id="menu_action_account_moves_journal_bank_cash"
+                  action="account.action_account_moves_journal_bank_cash"
+                  sequence="3"/>
+        <menuitem id="menu_action_account_moves_journal_misc"
+                  action="account.action_account_moves_journal_misc"
+                  sequence="4"/>
+    </menuitem>
+
+    <menuitem id="menu_finance_entries_actions"
+              name="Actions"
+              parent="account.menu_finance_entries"
+              sequence="40"
+              groups="account.group_account_user">
+        <menuitem id="menu_action_account_auto_reconcile_wizard"
+                  name="Auto-Reconcile"
+                  action="action_account_auto_reconcile_wizard"
+                  sequence="10"/>
+        <menuitem id="menu_action_account_change_lock_date"
+                  name="Lock Dates"
+                  action="action_account_change_lock_date"
+                  groups="account.group_account_manager"
+                  sequence="20"/>
+        <menuitem id="menu_action_account_lock_exception"
+                  name="Lock Date Exceptions"
+                  action="action_account_lock_exception"
+                  groups="account.group_account_manager"
+                  sequence="30"/>
+    </menuitem>
+
+    <!-- Configuration -> Accounting -> Fiscal Years -->
+    <menuitem id="menu_action_account_fiscal_year"
+              name="Fiscal Years"
+              parent="account.account_account_menu"
+              action="action_account_fiscal_year"
+              groups="ansis_account_accountant.group_fiscal_year"
+              sequence="6"/>
+</odoo>

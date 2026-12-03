@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Singapore: DBS / POSB (IDEAL / iBanking) -->
+        <record id="template_sg_dbs" model="account.bank.statement.import.template">
+            <field name="name">DBS / POSB Singapore (CSV / XLSX)</field>
+            <field name="code">SG_DBS</field>
+            <field name="sequence">10</field>
+            <field name="file_type">auto</field>
+            <field name="delimiter">,</field>
+            <field name="auto_detect_header" eval="True"/>
+            <field name="date_format">%d %b %Y</field>
+            <field name="amount_mode">debit_credit</field>
+            <field name="date_column">Transaction Date,Value Date,Date</field>
+            <field name="label_column">Transaction Ref1,Transaction Description,Description,Narrative</field>
+            <field name="debit_column">Debit Amount,Debit,Withdrawal</field>
+            <field name="credit_column">Credit Amount,Credit,Deposit</field>
+            <field name="ref_column">Reference,Transaction Ref2,Client Reference</field>
+            <field name="balance_column">Balance,Ledger Balance,Available Balance</field>
+        </record>
+
+        <!-- Singapore: OCBC (Velocity / Internet Banking) -->
+        <record id="template_sg_ocbc" model="account.bank.statement.import.template">
+            <field name="name">OCBC Singapore (CSV / XLSX)</field>
+            <field name="code">SG_OCBC</field>
+            <field name="sequence">20</field>
+            <field name="file_type">auto</field>
+            <field name="delimiter">,</field>
+            <field name="auto_detect_header" eval="True"/>
+            <field name="date_format">%d/%m/%Y</field>
+            <field name="amount_mode">debit_credit</field>
+            <field name="date_column">Transaction date,Value date,Transaction Date,Date</field>
+            <field name="label_column">Description,Transaction Description</field>
+            <field name="debit_column">Withdrawals (SGD),Withdrawals,Debit</field>
+            <field name="credit_column">Deposits (SGD),Deposits,Credit</field>
+            <field name="ref_column">Reference,Cheque/Ref No</field>
+            <field name="balance_column">Ledger Balance,Available Balance,Balance</field>
+        </record>
+
+        <!-- Singapore: UOB (BIBPlus / Personal Internet Banking) -->
+        <record id="template_sg_uob" model="account.bank.statement.import.template">
+            <field name="name">UOB Singapore (CSV / XLSX)</field>
+            <field name="code">SG_UOB</field>
+            <field name="sequence">30</field>
+            <field name="file_type">auto</field>
+            <field name="delimiter">,</field>
+            <field name="auto_detect_header" eval="True"/>
+            <field name="date_format">%d %b %Y</field>
+            <field name="amount_mode">debit_credit</field>
+            <field name="date_column">Transaction Date,Value Date,Date</field>
+            <field name="label_column">Transaction Description,Description,Particulars</field>
+            <field name="debit_column">Withdrawal,Withdrawals,Debit</field>
+            <field name="credit_column">Deposit,Deposits,Credit</field>
+            <field name="ref_column">Your Reference,Our Reference,Cheque/Reference No.,Reference</field>
+            <field name="balance_column">Available Balance,Ledger Balance,Balance</field>
+        </record>
+
+        <!-- Generic CSV / Excel (Signed Amount) -->
+        <record id="template_generic_csv" model="account.bank.statement.import.template">
+            <field name="name">Generic CSV / Excel (Signed Amount)</field>
+            <field name="code">GENERIC</field>
+            <field name="sequence">99</field>
+            <field name="file_type">auto</field>
+            <field name="delimiter">,</field>
+            <field name="auto_detect_header" eval="True"/>
+            <field name="date_format">%Y-%m-%d</field>
+            <field name="amount_mode">signed</field>
+            <field name="date_column">Date,Transaction Date,Booking Date</field>
+            <field name="label_column">Label,Description,Memo,Narrative,Details</field>
+            <field name="amount_column">Amount,Value,Net Amount</field>
+            <field name="partner_column">Partner,Payee,Counterparty,Name</field>
+            <field name="ref_column">Reference,Ref,Transaction ID</field>
+            <field name="unique_id_column">Unique ID,FITID,Transaction ID</field>
+            <field name="balance_column">Balance,Running Balance</field>
+        </record>
+    </data>
+</odoo>

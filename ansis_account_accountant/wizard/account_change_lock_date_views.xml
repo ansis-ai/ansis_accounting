@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_change_lock_date" model="ir.ui.view">
+        <field name="name">account.change.lock.date.form</field>
+        <field name="model">account.change.lock.date</field>
+        <field name="arch" type="xml">
+            <form string="Lock Dates">
+                <group>
+                    <group string="Closing Lock Dates">
+                        <field name="company_id" invisible="1"/>
+                        <field name="sale_lock_date"/>
+                        <field name="purchase_lock_date"/>
+                        <field name="tax_lock_date"/>
+                        <field name="fiscalyear_lock_date"/>
+                    </group>
+                    <group string="Hard Lock">
+                        <field name="hard_lock_date"/>
+                    </group>
+                </group>
+                <group string="Temporary Exception">
+                    <field name="create_exception"/>
+                    <group invisible="not create_exception">
+                        <field name="exception_lock_date_field" required="create_exception"/>
+                        <field name="exception_lock_date"/>
+                        <field name="exception_user_id"/>
+                        <field name="exception_duration" required="create_exception"/>
+                        <field name="exception_reason"/>
+                    </group>
+                </group>
+                <footer>
+                    <button string="Save" name="change_lock_date" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_account_change_lock_date" model="ir.actions.act_window">
+        <field name="name">Lock Dates</field>
+        <field name="res_model">account.change.lock.date</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

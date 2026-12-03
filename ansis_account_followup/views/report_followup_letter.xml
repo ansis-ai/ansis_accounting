@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_followup_letter_template">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="partner">
+                <t t-set="o" t-value="partner"/>
+                <t t-set="company" t-value="env.company"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>Payment Reminder / Statement of Account</h2>
+                        <div class="row mt-3 mb-3">
+                            <div class="col-6">
+                                <strong>Customer:</strong><br/>
+                                <span t-field="partner.name"/><br/>
+                                <t t-if="partner.street"><span t-field="partner.street"/><br/></t>
+                                <t t-if="partner.email"><span t-field="partner.email"/></t>
+                            </div>
+                            <div class="col-6 text-end">
+                                <strong>Statement Date:</strong>
+                                <span t-esc="time.strftime('%Y-%m-%d')"/><br/>
+                                <t t-if="partner.followup_line_id">
+                                    <strong>Level:</strong>
+                                    <span t-field="partner.followup_line_id.name"/>
+                                </t>
+                            </div>
+                        </div>
+
+                        <p>
+                            Dear <t t-esc="partner.name"/>, please find below your open and overdue invoices:
+                        </p>
+
+                        <t t-set="open_amls" t-value="partner._get_followup_open_amls()"/>
+                        <table class="table table-sm table-bordered mt-2">
+                            <thead>
+                                <tr>
+                                    <th>Invoice</th>
+                                    <th>Date</th>
+                                    <th>Due Date</th>
+                                    <th class="text-end">Amount Due</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="open_amls" t-as="aml">
+                                    <tr>
+                                        <td><t t-esc="aml.move_id.name or aml.name"/></td>
+                                        <td><t t-esc="aml.date"/></td>
+                                        <td><t t-esc="aml.date_maturity or aml.date"/></td>
+                                        <td class="text-end">
+                                            <t t-esc="partner.currency_id.symbol"/>
+                                            <t t-esc="'%.2f' % aml.amount_residual"/>
+                                        </td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+
+                        <div class="row mt-3">
+                            <div class="col-6 offset-6 text-end">
+                                <strong>Total Overdue: </strong>
+                                <t t-esc="partner.currency_id.symbol"/>
+                                <t t-esc="'%.2f' % partner.total_overdue"/><br/>
+                                <strong>Total Due: </strong>
+                                <t t-esc="partner.currency_id.symbol"/>
+                                <t t-esc="'%.2f' % partner.total_due"/>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <record id="action_report_followup_letter" model="ir.actions.report">
+        <field name="name">Follow-up Letter</field>
+        <field name="model">res.partner</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">ansis_account_followup.report_followup_letter_template</field>
+        <field name="report_file">ansis_account_followup.report_followup_letter_template</field>
+        <field name="binding_model_id" ref="base.model_res_partner"/>
+    </record>
+</odoo>

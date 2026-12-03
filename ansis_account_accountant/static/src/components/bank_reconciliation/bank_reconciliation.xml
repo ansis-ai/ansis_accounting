@@ -1,0 +1,505 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ansis_account_accountant.BankReconciliationWorkspace">
+        <div class="o_ansis_bank_rec d-flex flex-column h-100">
+            <!-- Top Header Bar -->
+            <div class="o_ansis_bank_rec_header d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
+                <div class="d-flex align-items-center gap-3">
+                    <h4 class="mb-0 fw-bold" t-esc="state.journal.name || 'Bank Reconciliation'"/>
+                    <span class="badge text-bg-light border">
+                        Balance: <strong t-esc="formatMoney(state.journal.current_balance)"/>
+                    </span>
+                    <span class="badge text-bg-primary">
+                        <t t-esc="state.journal.number_to_reconcile || 0"/> To Reconcile
+                    </span>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button"
+                                t-attf-class="btn {{state.filters.status === 'unreconciled' ? 'btn-primary' : 'btn-outline-secondary'}}"
+                                t-on-click="() => this.setStatusFilter('unreconciled')">
+                            Not Matched
+                        </button>
+                        <button type="button"
+                                t-attf-class="btn {{state.filters.status === 'all' ? 'btn-primary' : 'btn-outline-secondary'}}"
+                                t-on-click="() => this.setStatusFilter('all')">
+                            All
+                        </button>
+                        <button type="button"
+                                t-attf-class="btn {{state.filters.status === 'reconciled' ? 'btn-primary' : 'btn-outline-secondary'}}"
+                                t-on-click="() => this.setStatusFilter('reconciled')">
+                            Matched
+                        </button>
+                        <button type="button"
+                                t-attf-class="btn {{state.filters.status === 'to_check' ? 'btn-primary' : 'btn-outline-secondary'}}"
+                                t-on-click="() => this.setStatusFilter('to_check')">
+                            To Check
+                        </button>
+                    </div>
+
+                    <input type="text"
+                           class="form-control form-control-sm o_ansis_bank_rec_search"
+                           placeholder="Search label, ref, partner..."
+                           t-att-value="state.filters.search"
+                           t-on-change="onSearchInput"/>
+
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            t-on-click="() => state.showNewModal = true">
+                        <i class="fa fa-plus me-1"/>New
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                            t-on-click="openImportWizard">
+                        <i class="fa fa-upload me-1"/>Import
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success"
+                            t-att-disabled="state.busy"
+                            t-on-click="bulkAutoValidate">
+                        <i class="fa fa-magic me-1"/>Auto-Validate
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bulk Selection Action Bar -->
+            <div t-if="checkedCount &gt; 0"
+                 class="o_ansis_bank_rec_bulk d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fw-semibold"><t t-esc="checkedCount"/> selected</span>
+                    <button type="button" class="btn btn-link btn-sm p-0" t-on-click="selectAllVisible">
+                        Select all unreconciled
+                    </button>
+                    <button type="button" class="btn btn-link btn-sm text-muted p-0" t-on-click="clearChecked">
+                        Clear
+                    </button>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <select class="form-select form-select-sm w-auto" t-model="state.bulkModelId">
+                        <t t-foreach="state.reconcileModels" t-as="rm" t-key="rm.id">
+                            <option t-att-value="rm.id" t-esc="rm.name"/>
+                        </t>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-primary"
+                            t-att-disabled="state.busy || !state.bulkModelId"
+                            t-on-click="bulkApplyModel">
+                        Apply Model &amp; Validate
+                    </button>
+                    <button type="button" class="btn btn-sm btn-success"
+                            t-att-disabled="state.busy"
+                            t-on-click="bulkAutoValidate">
+                        Auto-Validate Selected
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Split-Pane Body -->
+            <div class="o_ansis_bank_rec_body d-flex flex-grow-1 overflow-hidden">
+                <!-- Left Pane: Statement Lines -->
+                <div class="o_ansis_bank_rec_left border-end overflow-auto">
+                    <div t-if="state.loading" class="p-4 text-center text-muted">
+                        Loading bank transactions...
+                    </div>
+                    <div t-elif="!state.lines.length" class="p-4 text-center text-muted">
+                        <p class="mb-2">No transactions match the current filter.</p>
+                        <button type="button" class="btn btn-sm btn-outline-primary" t-on-click="openImportWizard">
+                            Import Bank Statement
+                        </button>
+                    </div>
+                    <t t-else="" t-foreach="groupedLines" t-as="grp" t-key="grp.key">
+                        <div class="o_ansis_bank_rec_stmt_hdr px-3 py-1 border-bottom small fw-semibold text-muted d-flex justify-content-between">
+                            <span t-esc="grp.name"/>
+                            <span t-esc="grp.lines.length + ' line(s)'"/>
+                        </div>
+                        <t t-foreach="grp.lines" t-as="line" t-key="line.id">
+                            <div t-attf-class="o_ansis_bank_rec_row px-3 py-2 border-bottom {{state.selectedLineId === line.id ? 'is-selected' : ''}} {{line.is_reconciled ? 'is-reconciled' : ''}}"
+                                 t-on-click="() => this.selectLine(line.id)">
+                                <div class="d-flex align-items-start gap-2">
+                                    <input type="checkbox"
+                                           class="form-check-input mt-1"
+                                           t-att-checked="state.checkedIds.has(line.id)"
+                                           t-on-click="(ev) => this.toggleLineCheckbox(line.id, ev)"/>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="d-flex justify-content-between align-items-baseline gap-2">
+                                            <span class="fw-semibold text-truncate" t-esc="line.payment_ref"/>
+                                            <span t-attf-class="fw-bold text-nowrap {{line.amount &gt;= 0 ? 'text-success' : 'text-danger'}}"
+                                                  t-esc="formatMoney(line.amount)"/>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center small text-muted mt-1">
+                                            <span>
+                                                <t t-esc="line.date"/>
+                                                <t t-if="line.partner_name"> · <t t-esc="line.partner_name"/></t>
+                                            </span>
+                                            <span class="d-flex align-items-center gap-1">
+                                                <span t-if="line.suggestion &amp;&amp; !line.is_reconciled"
+                                                      class="badge text-bg-info">Suggested</span>
+                                                <span t-if="!line.checked"
+                                                      class="badge text-bg-warning">To Check</span>
+                                                <span t-if="line.is_reconciled"
+                                                      class="badge text-bg-success">Matched</span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                    </t>
+                </div>
+
+                <!-- Right Pane: Reconciliation Workbench -->
+                <div class="o_ansis_bank_rec_right flex-grow-1 overflow-auto p-3">
+                    <div t-if="!state.lineDetail" class="h-100 d-flex align-items-center justify-content-center text-muted">
+                        Select a transaction on the left to reconcile.
+                    </div>
+                    <t t-else="">
+                        <!-- Workbench Header -->
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 pb-3 mb-3 border-bottom">
+                            <div>
+                                <h5 class="mb-1 fw-bold" t-esc="state.lineDetail.line.payment_ref"/>
+                                <div class="small text-muted">
+                                    Date: <strong t-esc="state.lineDetail.line.date"/>
+                                    <t t-if="state.lineDetail.line.ref"> · Ref: <span t-esc="state.lineDetail.line.ref"/></t>
+                                    <t t-if="state.lineDetail.line.partner_name"> · Partner: <span t-esc="state.lineDetail.line.partner_name"/></t>
+                                    · Entry: <span t-esc="state.lineDetail.move_name"/>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <button t-if="(state.lineDetail.attachments || []).length"
+                                        type="button"
+                                        t-attf-class="btn btn-sm {{state.showDocPreview ? 'btn-primary' : 'btn-outline-secondary'}}"
+                                        t-on-click="toggleDocPreview">
+                                    <i class="fa fa-file-pdf-o me-1"/>Preview
+                                </button>
+                                <button type="button"
+                                        t-attf-class="btn btn-sm {{!state.lineDetail.line.checked ? 'btn-warning' : 'btn-outline-secondary'}}"
+                                        t-on-click="toggleToCheck">
+                                    <i class="fa fa-flag me-1"/>
+                                    <t t-esc="!state.lineDetail.line.checked ? 'Checked' : 'To Check'"/>
+                                </button>
+                                <button t-if="state.lineDetail.line.is_reconciled"
+                                        type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        t-att-disabled="state.busy"
+                                        t-on-click="resetSelected">
+                                    Reset
+                                </button>
+                                <button t-else=""
+                                        type="button"
+                                        class="btn btn-sm btn-primary"
+                                        t-att-disabled="state.busy || !isBalanced"
+                                        t-on-click="validateSelected">
+                                    <i class="fa fa-check me-1"/>Validate
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Side-by-Side Statement PDF/Image Preview -->
+                        <div t-if="state.showDocPreview &amp;&amp; activeAttachment"
+                             class="card mb-3">
+                            <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center">
+                                <span class="small fw-semibold">
+                                    <i class="fa fa-paperclip me-1"/>
+                                    <t t-esc="activeAttachment.name"/>
+                                </span>
+                                <select t-if="state.lineDetail.attachments.length &gt; 1"
+                                        class="form-select form-select-sm w-auto"
+                                        t-on-change="onAttachmentSelect">
+                                    <t t-foreach="state.lineDetail.attachments" t-as="att" t-key="att.id">
+                                        <option t-att-value="att.id" t-esc="att.name"/>
+                                    </t>
+                                </select>
+                            </div>
+                            <div class="card-body p-2">
+                                <iframe t-if="activeAttachment.is_pdf"
+                                        t-att-src="activeAttachment.url"
+                                        style="width: 100%; height: 340px; border: 0;"/>
+                                <img t-else=""
+                                     t-att-src="activeAttachment.url"
+                                     class="img-fluid"
+                                     style="max-height: 340px;"/>
+                            </div>
+                        </div>
+
+                        <!-- Suggestion Banner -->
+                        <div t-if="state.lineDetail.line.suggestion &amp;&amp; !state.lineDetail.line.is_reconciled"
+                             class="alert alert-info py-2 px-3 d-flex justify-content-between align-items-center mb-3">
+                            <span>
+                                Rule match: <strong t-esc="state.lineDetail.line.suggestion.model_name"/>
+                            </span>
+                            <button type="button" class="btn btn-sm btn-info text-white" t-on-click="applySuggestion">
+                                Reload Suggestion
+                            </button>
+                        </div>
+
+                        <!-- Reconcile Model Quick Buttons -->
+                        <div t-if="state.reconcileModels.length &amp;&amp; !state.lineDetail.line.is_reconciled"
+                             class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <span class="small text-muted fw-semibold">Models:</span>
+                            <t t-foreach="state.reconcileModels" t-as="rm" t-key="rm.id">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        t-on-click="() => this.applyModel(rm.id)">
+                                    <t t-esc="rm.name"/>
+                                </button>
+                            </t>
+                        </div>
+
+                        <!-- Counterpart Lines Summary Table -->
+                        <div class="card mb-3">
+                            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                                <span class="fw-semibold">Journal Entry Lines</span>
+                                <span t-attf-class="small fw-semibold {{isBalanced ? 'text-success' : 'text-warning'}}">
+                                    Remaining to Balance: <t t-esc="formatMoney(remainingBalance)"/>
+                                </span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm mb-0 align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>Account</th>
+                                            <th>Partner</th>
+                                            <th>Label</th>
+                                            <th>Taxes</th>
+                                            <th class="text-end">Amount</th>
+                                            <th style="width: 36px;"/>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr class="table-light">
+                                            <td>Bank Liquidity</td>
+                                            <td t-esc="state.lineDetail.line.partner_name"/>
+                                            <td t-esc="state.lineDetail.line.payment_ref"/>
+                                            <td/>
+                                            <td class="text-end fw-semibold"
+                                                t-esc="formatMoney(state.lineDetail.liquidity_balance)"/>
+                                            <td/>
+                                        </tr>
+                                        <tr t-if="!state.counterpartLines.length">
+                                            <td colspan="6" class="text-center text-muted py-3">
+                                                Choose an existing entry or add a manual operation below.
+                                            </td>
+                                        </tr>
+                                        <t t-foreach="state.counterpartLines" t-as="cl" t-key="cl_index">
+                                            <tr>
+                                                <td t-esc="cl.account_name || cl.account_id"/>
+                                                <td t-esc="cl.partner_name || ''"/>
+                                                <td t-esc="cl.name"/>
+                                                <td>
+                                                    <t t-foreach="cl.tax_names || []" t-as="tn" t-key="tn_index">
+                                                        <span class="badge text-bg-secondary me-1" t-esc="tn"/>
+                                                    </t>
+                                                </td>
+                                                <td class="text-end fw-semibold" t-esc="formatMoney(cl.balance)"/>
+                                                <td class="text-end">
+                                                    <button t-if="!state.lineDetail.line.is_reconciled"
+                                                            type="button"
+                                                            class="btn btn-sm btn-link text-danger p-0"
+                                                            t-on-click="() => this.removeCounterpartLine(cl_index)">
+                                                        <i class="fa fa-times"/>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </t>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Workbench Tabs -->
+                        <ul class="nav nav-tabs mb-3">
+                            <li class="nav-item">
+                                <button type="button"
+                                        t-attf-class="nav-link {{state.activeTab === 'match' ? 'active' : ''}}"
+                                        t-on-click="() => state.activeTab = 'match'">
+                                    Match Existing Entries
+                                </button>
+                            </li>
+                            <li class="nav-item">
+                                <button type="button"
+                                        t-attf-class="nav-link {{state.activeTab === 'manual' ? 'active' : ''}}"
+                                        t-on-click="() => state.activeTab = 'manual'">
+                                    Manual Operations
+                                </button>
+                            </li>
+                            <li class="nav-item">
+                                <button type="button"
+                                        t-attf-class="nav-link {{state.activeTab === 'discuss' ? 'active' : ''}}"
+                                        t-on-click="() => state.activeTab = 'discuss'">
+                                    Discuss (<t t-esc="(state.lineDetail.messages || []).length"/>)
+                                </button>
+                            </li>
+                        </ul>
+
+                        <!-- Tab 1: Match Existing Entries -->
+                        <div t-if="state.activeTab === 'match'">
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                <input type="text"
+                                       class="form-control form-control-sm flex-grow-1"
+                                       placeholder="Search invoice, bill, partner, reference..."
+                                       t-model="state.matchQuery"
+                                       t-on-change="refreshMatchCandidates"/>
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button"
+                                            t-attf-class="btn {{state.matchFilterMode === 'all' ? 'btn-secondary' : 'btn-outline-secondary'}}"
+                                            t-on-click="() => this.setMatchFilterMode('all')">All</button>
+                                    <button type="button"
+                                            t-attf-class="btn {{state.matchFilterMode === 'receivable' ? 'btn-secondary' : 'btn-outline-secondary'}}"
+                                            t-on-click="() => this.setMatchFilterMode('receivable')">Receivables</button>
+                                    <button type="button"
+                                            t-attf-class="btn {{state.matchFilterMode === 'payable' ? 'btn-secondary' : 'btn-outline-secondary'}}"
+                                            t-on-click="() => this.setMatchFilterMode('payable')">Payables</button>
+                                    <button type="button"
+                                            t-attf-class="btn {{state.matchFilterMode === 'partner' ? 'btn-secondary' : 'btn-outline-secondary'}}"
+                                            t-on-click="() => this.setMatchFilterMode('partner')">Same Partner</button>
+                                </div>
+                            </div>
+                            <div class="table-responsive border rounded">
+                                <table class="table table-sm table-hover mb-0 align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Journal Entry</th>
+                                            <th>Partner</th>
+                                            <th>Label</th>
+                                            <th class="text-end">Open Residual</th>
+                                            <th style="width: 72px;"/>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-if="!state.matchCandidates.length">
+                                            <td colspan="6" class="text-center text-muted py-3">
+                                                No matching open journal items found.
+                                            </td>
+                                        </tr>
+                                        <t t-foreach="state.matchCandidates" t-as="cand" t-key="cand.aml_id">
+                                            <tr>
+                                                <td t-esc="cand.date"/>
+                                                <td class="fw-semibold" t-esc="cand.move_name"/>
+                                                <td t-esc="cand.partner_name"/>
+                                                <td t-esc="cand.name"/>
+                                                <td class="text-end" t-esc="formatMoney(cand.amount_residual)"/>
+                                                <td class="text-end">
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-primary py-0 px-2"
+                                                            t-att-disabled="state.lineDetail.line.is_reconciled"
+                                                            t-on-click="() => this.addMatchCandidate(cand)">
+                                                        Add
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </t>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Manual Operations -->
+                        <div t-if="state.activeTab === 'manual'" class="card card-body">
+                            <div class="row g-2">
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-semibold">Account</label>
+                                    <select class="form-select form-select-sm" t-model="state.manualForm.accountId">
+                                        <t t-foreach="state.accounts" t-as="acc" t-key="acc.id">
+                                            <option t-att-value="acc.id" t-esc="acc.display_name"/>
+                                        </t>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold">Label</label>
+                                    <input type="text" class="form-control form-control-sm" t-model="state.manualForm.label"/>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-semibold">Tax</label>
+                                    <select class="form-select form-select-sm" t-model="state.manualForm.taxId">
+                                        <option value="">None</option>
+                                        <t t-foreach="state.taxes" t-as="tax" t-key="tax.id">
+                                            <option t-att-value="tax.id" t-esc="tax.name"/>
+                                        </t>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-semibold">Amount</label>
+                                    <input type="number" step="0.01" class="form-control form-control-sm" t-model="state.manualForm.amount"/>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end gap-2 mt-3">
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        t-on-click="prefillManualAmount">
+                                    Fill Remaining (<t t-esc="formatMoney(remainingBalance)"/>)
+                                </button>
+                                <button type="button" class="btn btn-sm btn-primary"
+                                        t-att-disabled="state.lineDetail.line.is_reconciled"
+                                        t-on-click="addManualLine">
+                                    Add Counterpart Line
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Discuss / Notes -->
+                        <div t-if="state.activeTab === 'discuss'">
+                            <div class="input-group input-group-sm mb-3">
+                                <input type="text"
+                                       class="form-control"
+                                       placeholder="Log an internal note on this statement entry..."
+                                       t-model="state.noteText"/>
+                                <button type="button" class="btn btn-primary" t-on-click="postNote">
+                                    Log Note
+                                </button>
+                            </div>
+                            <div class="list-group">
+                                <div t-if="!(state.lineDetail.messages || []).length" class="text-muted small">
+                                    No notes yet.
+                                </div>
+                                <t t-foreach="state.lineDetail.messages || []" t-as="msg" t-key="msg.id">
+                                    <div class="list-group-item py-2">
+                                        <div class="d-flex justify-content-between small text-muted">
+                                            <strong t-esc="msg.author"/>
+                                            <span t-esc="msg.date"/>
+                                        </div>
+                                        <div class="small mt-1" t-esc="msg.body"/>
+                                    </div>
+                                </t>
+                            </div>
+                        </div>
+                    </t>
+                </div>
+            </div>
+
+            <!-- New Statement Line Modal -->
+            <div t-if="state.showNewModal" class="modal d-block o_ansis_bank_rec_modal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">New Bank Transaction</h5>
+                            <button type="button" class="btn-close" t-on-click="() => state.showNewModal = false"/>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold">Date</label>
+                                <input type="date" class="form-control form-control-sm" t-model="state.newLineForm.date"/>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold">Label</label>
+                                <input type="text" class="form-control form-control-sm" t-model="state.newLineForm.payment_ref"/>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold">Reference</label>
+                                <input type="text" class="form-control form-control-sm" t-model="state.newLineForm.ref"/>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold">Amount (positive = deposit, negative = payment)</label>
+                                <input type="number" step="0.01" class="form-control form-control-sm" t-model="state.newLineForm.amount"/>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-sm btn-secondary" t-on-click="() => state.showNewModal = false">
+                                Cancel
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary" t-att-disabled="state.busy" t-on-click="createNewTransaction">
+                                Create
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

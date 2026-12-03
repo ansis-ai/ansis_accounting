@@ -1,0 +1,48 @@
+.o_ansis_bank_rec {
+    background-color: var(--o-view-background-color, var(--bs-body-bg));
+    min-height: 0;
+
+    .o_ansis_bank_rec_header,
+    .o_ansis_bank_rec_bulk {
+        background-color: var(--bs-tertiary-bg, rgba(0, 0, 0, 0.02));
+    }
+
+    .o_ansis_bank_rec_search {
+        width: 220px;
+    }
+
+    .o_ansis_bank_rec_left {
+        width: 38%;
+        min-width: 300px;
+        max-width: 480px;
+    }
+
+    .o_ansis_bank_rec_stmt_hdr {
+        background-color: var(--bs-secondary-bg, rgba(0, 0, 0, 0.03));
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+
+    .o_ansis_bank_rec_row {
+        cursor: pointer;
+        transition: background-color 0.12s ease;
+
+        &:hover {
+            background-color: var(--bs-tertiary-bg, rgba(0, 0, 0, 0.03));
+        }
+
+        &.is-selected {
+            background-color: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.1);
+            border-left: 3px solid var(--bs-primary, #0d6efd);
+        }
+
+        &.is-reconciled {
+            opacity: 0.78;
+        }
+    }
+
+    .o_ansis_bank_rec_modal {
+        background-color: rgba(0, 0, 0, 0.45);
+    }
+}

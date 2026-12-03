@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_tax_closing_wizard_form" model="ir.ui.view">
+        <field name="name">account.tax.closing.wizard.form</field>
+        <field name="model">account.tax.closing.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Tax Closing Entry">
+                <group>
+                    <group>
+                        <field name="company_id" invisible="1"/>
+                        <field name="company_currency_id" invisible="1"/>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                        <field name="journal_id"/>
+                    </group>
+                    <group>
+                        <field name="tax_payable_account_id"/>
+                        <field name="tax_receivable_account_id"/>
+                        <field name="net_tax_amount" readonly="1"/>
+                        <field name="report_id" invisible="1"/>
+                        <field name="update_tax_lock_date"/>
+                        <field name="schedule_next_reminder"/>
+                    </group>
+                </group>
+                <footer>
+                    <button string="Post Closing Entry" name="action_create_closing_entry" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_bank_statement_import_form" model="ir.ui.view">
+        <field name="name">account.bank.statement.import.form</field>
+        <field name="model">account.bank.statement.import</field>
+        <field name="arch" type="xml">
+            <form string="Import Bank Statement">
+                <group name="main_options">
+                    <group string="Statement File">
+                        <field name="journal_id" options="{'no_create': True}"/>
+                        <field name="attachment_ids" widget="many2many_binary"/>
+                        <field name="statement_name" placeholder="Optional override name"/>
+                        <field name="create_statement"/>
+                    </group>
+                    <group name="format_options"/>
+                </group>
+
+                <footer>
+                    <button string="Import" name="import_file" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_account_bank_statement_import" model="ir.actions.act_window">
+        <field name="name">Import Bank Statement</field>
+        <field name="res_model">account.bank.statement.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

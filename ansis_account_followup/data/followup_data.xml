@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Default Customer Payment Follow-up Levels -->
+        <record id="followup_level_15" model="account_followup.followup.line">
+            <field name="name">First Reminder</field>
+            <field name="delay">15</field>
+            <field name="send_email" eval="True"/>
+            <field name="create_activity" eval="False"/>
+            <field name="auto_execute" eval="True"/>
+        </record>
+
+        <record id="followup_level_30" model="account_followup.followup.line">
+            <field name="name">Second Reminder</field>
+            <field name="delay">30</field>
+            <field name="send_email" eval="True"/>
+            <field name="create_activity" eval="True"/>
+            <field name="activity_summary">Call customer regarding 30+ days overdue invoice</field>
+            <field name="auto_execute" eval="True"/>
+        </record>
+
+        <record id="followup_level_60" model="account_followup.followup.line">
+            <field name="name">Final Notice</field>
+            <field name="delay">60</field>
+            <field name="send_email" eval="True"/>
+            <field name="create_activity" eval="True"/>
+            <field name="activity_summary">Escalate 60+ days overdue account</field>
+            <field name="auto_execute" eval="False"/>
+        </record>
+
+        <!-- Scheduled Cron: Automatic Payment Follow-up Reminders -->
+        <record id="cron_ansis_execute_followup" model="ir.cron">
+            <field name="name">ANSIS Accounting: Execute Automatic Follow-ups</field>
+            <field name="model_id" ref="base.model_res_partner"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_execute_followup()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+
+    <!-- Customer Follow-up & Statement Report -->
+    <record id="followup_report" model="account.report">
+        <field name="name">Follow-up Reports</field>
+        <field name="sequence">24</field>
+        <field name="filter_date_range" eval="False"/>
+        <field name="default_opening_date_filter">today</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_partner" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_followup_report_handler"/>
+        <field name="column_ids">
+            <record id="fu_col_level" model="account.report.column">
+                <field name="name">Follow-up Level</field>
+                <field name="expression_label">followup_level</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="fu_col_status" model="account.report.column">
+                <field name="name">Status</field>
+                <field name="expression_label">status</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="fu_col_due_date" model="account.report.column">
+                <field name="name">Due Date</field>
+                <field name="expression_label">date_maturity</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="fu_col_due" model="account.report.column">
+                <field name="name">Total Due</field>
+                <field name="expression_label">total_due</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="fu_col_overdue" model="account.report.column">
+                <field name="name">Total Overdue</field>
+                <field name="expression_label">total_overdue</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <record id="action_open_report_followup" model="ir.actions.client">
+        <field name="name">Follow-up Reports</field>
+        <field name="tag">ansis_account_report</field>
+        <field name="params" eval="{'report_id': ref('followup_report')}"/>
+    </record>
+</odoo>

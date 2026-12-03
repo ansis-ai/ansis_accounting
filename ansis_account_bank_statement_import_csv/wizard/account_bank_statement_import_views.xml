@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_bank_statement_import_form_csv" model="ir.ui.view">
+        <field name="name">account.bank.statement.import.form.csv</field>
+        <field name="model">account.bank.statement.import</field>
+        <field name="inherit_id" ref="ansis_account_bank_statement_import.view_account_bank_statement_import_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='format_options']" position="replace">
+                <group string="Template" name="format_options">
+                    <field name="template_id" placeholder="Auto-detect from file headers"/>
+                    <field name="save_as_default_template" invisible="not template_id"/>
+                    <field name="use_custom_mapping"/>
+                </group>
+            </xpath>
+            <xpath expr="//group[@name='main_options']" position="after">
+                <group string="Custom Column Mapping" invisible="not use_custom_mapping">
+                    <group>
+                        <field name="custom_delimiter"/>
+                        <field name="custom_date_format"/>
+                        <field name="custom_auto_detect_header"/>
+                        <field name="custom_skip_rows" invisible="custom_auto_detect_header"/>
+                        <field name="custom_amount_mode"/>
+                        <field name="custom_invert_sign"/>
+                    </group>
+                    <group>
+                        <field name="custom_date_column"/>
+                        <field name="custom_label_column"/>
+                        <field name="custom_amount_column" invisible="custom_amount_mode != 'signed'"/>
+                        <field name="custom_debit_column" invisible="custom_amount_mode != 'debit_credit'"/>
+                        <field name="custom_credit_column" invisible="custom_amount_mode != 'debit_credit'"/>
+                        <field name="custom_partner_column"/>
+                        <field name="custom_ref_column"/>
+                        <field name="custom_balance_column"/>
+                        <field name="save_new_template_name" placeholder="e.g. Maybank SG CSV"/>
+                    </group>
+                </group>
+
+                <div class="alert alert-warning" role="alert" invisible="not preview_error">
+                    <field name="preview_error" readonly="1"/>
+                </div>
+
+                <group string="Preview" invisible="not attachment_ids">
+                    <field name="detected_headers" readonly="1"/>
+                    <field name="preview_row_count" readonly="1"/>
+                    <field name="preview_html" nolabel="1" colspan="2" readonly="1"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

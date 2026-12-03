@@ -1,0 +1,35 @@
+.o_ansis_account_report {
+    background-color: var(--o-view-background-color, var(--bs-body-bg));
+
+    .o_ansis_report_toolbar,
+    .o_ansis_report_thead {
+        background-color: var(--bs-tertiary-bg, rgba(0, 0, 0, 0.02));
+    }
+
+    .o_ansis_report_search {
+        width: 180px;
+    }
+
+    .o_ansis_fold_btn {
+        cursor: pointer;
+        display: inline-block;
+        width: 14px;
+    }
+
+    .o_ansis_auditable {
+        cursor: pointer;
+
+        &:hover {
+            color: var(--bs-primary, #0d6efd);
+            text-decoration: underline;
+        }
+    }
+
+    .o_ansis_report_row.level-0 {
+        background-color: var(--bs-secondary-bg, rgba(0, 0, 0, 0.03));
+    }
+
+    .o_ansis_report_modal {
+        background-color: rgba(0, 0, 0, 0.45);
+    }
+}

@@ -1,0 +1,411 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo auto_sequence="1">
+    <!-- Executive Summary -->
+    <record id="executive_summary_report" model="account.report">
+        <field name="name">Executive Summary</field>
+        <field name="sequence">4</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_year</field>
+        <field name="filter_period_comparison" eval="True"/>
+        <field name="filter_growth_comparison" eval="True"/>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="column_ids">
+            <record id="exec_col_balance" model="account.report.column">
+                <field name="name">Balance</field>
+                <field name="expression_label">balance</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+        <field name="line_ids">
+            <!-- Cash Section -->
+            <record id="exec_cash" model="account.report.line">
+                <field name="name">Cash</field>
+                <field name="code">EXEC_CASH</field>
+                <field name="hierarchy_level">0</field>
+                <field name="aggregation_formula">EXEC_CASH_NET.balance</field>
+                <field name="children_ids">
+                    <record id="exec_cash_received" model="account.report.line">
+                        <field name="name">Cash Received</field>
+                        <field name="code">EXEC_CASH_IN</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_cash_in_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">domain</field>
+                                <field name="formula">[('account_id.account_type', '=', 'asset_cash'), ('debit', '&gt;', 0)]</field>
+                                <field name="subformula">sum</field>
+                                <field name="date_scope">strict_range</field>
+                            </record>
+                        </field>
+                    </record>
+                    <record id="exec_cash_spent" model="account.report.line">
+                        <field name="name">Cash Spent</field>
+                        <field name="code">EXEC_CASH_OUT</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_cash_out_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">domain</field>
+                                <field name="formula">[('account_id.account_type', '=', 'asset_cash'), ('credit', '&gt;', 0)]</field>
+                                <field name="subformula">-sum</field>
+                                <field name="date_scope">strict_range</field>
+                            </record>
+                        </field>
+                    </record>
+                    <record id="exec_cash_surplus" model="account.report.line">
+                        <field name="name">Cash Surplus</field>
+                        <field name="code">EXEC_CASH_NET</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="aggregation_formula">EXEC_CASH_IN.balance - EXEC_CASH_OUT.balance</field>
+                    </record>
+                    <record id="exec_cash_closing" model="account.report.line">
+                        <field name="name">Closing Bank Balance</field>
+                        <field name="code">EXEC_CASH_CLOSE</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_cash_close_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">domain</field>
+                                <field name="formula">[('account_id.account_type', '=', 'asset_cash')]</field>
+                                <field name="subformula">sum</field>
+                                <field name="date_scope">from_beginning</field>
+                            </record>
+                        </field>
+                    </record>
+                </field>
+            </record>
+
+            <!-- Profitability Section -->
+            <record id="exec_profit" model="account.report.line">
+                <field name="name">Profitability</field>
+                <field name="code">EXEC_PROF</field>
+                <field name="hierarchy_level">0</field>
+                <field name="aggregation_formula">EXEC_NET_PROFIT.balance</field>
+                <field name="children_ids">
+                    <record id="exec_income" model="account.report.line">
+                        <field name="name">Income</field>
+                        <field name="code">EXEC_INC</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_inc_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">domain</field>
+                                <field name="formula">[('account_id.account_type', 'in', ('income', 'income_other'))]</field>
+                                <field name="subformula">-sum</field>
+                                <field name="date_scope">strict_range</field>
+                            </record>
+                        </field>
+                    </record>
+                    <record id="exec_cor" model="account.report.line">
+                        <field name="name">Cost of Revenue</field>
+                        <field name="code">EXEC_COR</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_cor_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">domain</field>
+                                <field name="formula">[('account_id.account_type', '=', 'expense_direct_cost')]</field>
+                                <field name="subformula">sum</field>
+                                <field name="date_scope">strict_range</field>
+                            </record>
+                        </field>
+                    </record>
+                    <record id="exec_gp" model="account.report.line">
+                        <field name="name">Gross Profit</field>
+                        <field name="code">EXEC_GP</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="aggregation_formula">EXEC_INC.balance - EXEC_COR.balance</field>
+                    </record>
+                    <record id="exec_opex" model="account.report.line">
+                        <field name="name">Expenses</field>
+                        <field name="code">EXEC_OPEX</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_opex_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">domain</field>
+                                <field name="formula">[('account_id.account_type', 'in', ('expense', 'expense_depreciation'))]</field>
+                                <field name="subformula">sum</field>
+                                <field name="date_scope">strict_range</field>
+                            </record>
+                        </field>
+                    </record>
+                    <record id="exec_net_profit" model="account.report.line">
+                        <field name="name">Net Profit</field>
+                        <field name="code">EXEC_NET_PROFIT</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="aggregation_formula">EXEC_GP.balance - EXEC_OPEX.balance</field>
+                    </record>
+                </field>
+            </record>
+
+            <!-- Balance Sheet Position -->
+            <record id="exec_bs" model="account.report.line">
+                <field name="name">Balance Sheet Position</field>
+                <field name="code">EXEC_BS</field>
+                <field name="hierarchy_level">0</field>
+                <field name="aggregation_formula">EXEC_AR.balance - EXEC_AP.balance</field>
+                <field name="children_ids">
+                    <record id="exec_ar" model="account.report.line">
+                        <field name="name">Debtors (Receivables)</field>
+                        <field name="code">EXEC_AR</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_ar_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">domain</field>
+                                <field name="formula">[('account_id.account_type', '=', 'asset_receivable')]</field>
+                                <field name="subformula">sum</field>
+                                <field name="date_scope">from_beginning</field>
+                            </record>
+                        </field>
+                    </record>
+                    <record id="exec_ap" model="account.report.line">
+                        <field name="name">Creditors (Payables)</field>
+                        <field name="code">EXEC_AP</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_ap_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">domain</field>
+                                <field name="formula">[('account_id.account_type', '=', 'liability_payable')]</field>
+                                <field name="subformula">-sum</field>
+                                <field name="date_scope">from_beginning</field>
+                            </record>
+                        </field>
+                    </record>
+                </field>
+            </record>
+
+            <!-- Performance Ratios -->
+            <record id="exec_ratios" model="account.report.line">
+                <field name="name">Performance Ratios (%)</field>
+                <field name="code">EXEC_RATIOS</field>
+                <field name="hierarchy_level">0</field>
+                <field name="aggregation_formula">EXEC_NP_MARGIN.balance</field>
+                <field name="children_ids">
+                    <record id="exec_gp_margin" model="account.report.line">
+                        <field name="name">Gross Profit Margin (%)</field>
+                        <field name="code">EXEC_GP_MARGIN</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_gp_margin_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">aggregation</field>
+                                <field name="formula">(EXEC_GP.balance / EXEC_INC.balance) * 100</field>
+                                <field name="figure_type">percentage</field>
+                            </record>
+                        </field>
+                    </record>
+                    <record id="exec_np_margin" model="account.report.line">
+                        <field name="name">Net Profit Margin (%)</field>
+                        <field name="code">EXEC_NP_MARGIN</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="expression_ids">
+                            <record id="exec_np_margin_expr" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">aggregation</field>
+                                <field name="formula">(EXEC_NET_PROFIT.balance / EXEC_INC.balance) * 100</field>
+                                <field name="figure_type">percentage</field>
+                            </record>
+                        </field>
+                    </record>
+                </field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Journal Audit Report -->
+    <record id="journal_audit_report" model="account.report">
+        <field name="name">Journal Audit</field>
+        <field name="sequence">12</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_month</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_journals" eval="True"/>
+        <field name="filter_analytic" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_journal_report_handler"/>
+        <field name="column_ids">
+            <record id="ja_col_date" model="account.report.column">
+                <field name="name">Date</field>
+                <field name="expression_label">date</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ja_col_move" model="account.report.column">
+                <field name="name">Entry</field>
+                <field name="expression_label">move_name</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ja_col_acct" model="account.report.column">
+                <field name="name">Account</field>
+                <field name="expression_label">account_code</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ja_col_partner" model="account.report.column">
+                <field name="name">Partner</field>
+                <field name="expression_label">partner_name</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ja_col_label" model="account.report.column">
+                <field name="name">Label</field>
+                <field name="expression_label">label</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ja_col_debit" model="account.report.column">
+                <field name="name">Debit</field>
+                <field name="expression_label">debit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ja_col_credit" model="account.report.column">
+                <field name="name">Credit</field>
+                <field name="expression_label">credit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ja_col_balance" model="account.report.column">
+                <field name="name">Balance</field>
+                <field name="expression_label">balance</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Unrealized Currency Gains/Losses -->
+    <record id="multicurrency_revaluation_report" model="account.report">
+        <field name="name">Unrealized Currency Gains/Losses</field>
+        <field name="sequence">13</field>
+        <field name="filter_date_range" eval="False"/>
+        <field name="default_opening_date_filter">today</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_journals" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_multicurrency_revaluation_report_handler"/>
+        <field name="column_ids">
+            <record id="fx_col_curr" model="account.report.column">
+                <field name="name">Balance in Foreign Currency</field>
+                <field name="expression_label">balance_currency</field>
+                <field name="figure_type">float</field>
+            </record>
+            <record id="fx_col_op" model="account.report.column">
+                <field name="name">Balance at Operation Rate</field>
+                <field name="expression_label">balance_operation</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="fx_col_cur" model="account.report.column">
+                <field name="name">Balance at Current Rate</field>
+                <field name="expression_label">balance_current</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="fx_col_adj" model="account.report.column">
+                <field name="name">Adjustment</field>
+                <field name="expression_label">adjustment</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Deferred Revenue -->
+    <record id="deferred_revenue_report" model="account.report">
+        <field name="name">Deferred Revenue</field>
+        <field name="sequence">14</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_month</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_journals" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_deferred_report_handler"/>
+        <field name="column_ids">
+            <record id="def_rev_col_total" model="account.report.column">
+                <field name="name">Total</field>
+                <field name="expression_label">total</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="def_rev_col_before" model="account.report.column">
+                <field name="name">Before</field>
+                <field name="expression_label">before</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="def_rev_col_current" model="account.report.column">
+                <field name="name">Current</field>
+                <field name="expression_label">current</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="def_rev_col_later" model="account.report.column">
+                <field name="name">Later</field>
+                <field name="expression_label">later</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Deferred Expense -->
+    <record id="deferred_expense_report" model="account.report">
+        <field name="name">Deferred Expense</field>
+        <field name="sequence">15</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_month</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_journals" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_deferred_report_handler"/>
+        <field name="column_ids">
+            <record id="def_exp_col_total" model="account.report.column">
+                <field name="name">Total</field>
+                <field name="expression_label">total</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="def_exp_col_before" model="account.report.column">
+                <field name="name">Before</field>
+                <field name="expression_label">before</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="def_exp_col_current" model="account.report.column">
+                <field name="name">Current</field>
+                <field name="expression_label">current</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="def_exp_col_later" model="account.report.column">
+                <field name="name">Later</field>
+                <field name="expression_label">later</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Client Actions for Extended Reports -->
+    <record id="action_open_report_executive_summary" model="ir.actions.client">
+        <field name="name">Executive Summary</field>
+        <field name="tag">ansis_account_report</field>
+        <field name="params" eval="{'report_id': ref('executive_summary_report')}"/>
+    </record>
+    <record id="action_open_report_journal_audit" model="ir.actions.client">
+        <field name="name">Journal Audit</field>
+        <field name="tag">ansis_account_report</field>
+        <field name="params" eval="{'report_id': ref('journal_audit_report')}"/>
+    </record>
+    <record id="action_open_report_multicurrency_revaluation" model="ir.actions.client">
+        <field name="name">Unrealized Currency Gains/Losses</field>
+        <field name="tag">ansis_account_report</field>
+        <field name="params" eval="{'report_id': ref('multicurrency_revaluation_report')}"/>
+    </record>
+    <record id="action_open_report_deferred_revenue" model="ir.actions.client">
+        <field name="name">Deferred Revenue</field>
+        <field name="tag">ansis_account_report</field>
+        <field name="params" eval="{'report_id': ref('deferred_revenue_report')}"/>
+    </record>
+    <record id="action_open_report_deferred_expense" model="ir.actions.client">
+        <field name="name">Deferred Expense</field>
+        <field name="tag">ansis_account_report</field>
+        <field name="params" eval="{'report_id': ref('deferred_expense_report')}"/>
+    </record>
+</odoo>

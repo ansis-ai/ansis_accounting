@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_auto_reconcile_wizard" model="ir.ui.view">
+        <field name="name">account.auto.reconcile.wizard.form</field>
+        <field name="model">account.auto.reconcile.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Auto-Reconcile">
+                <group>
+                    <group>
+                        <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
+                        <field name="search_mode"/>
+                        <field name="from_date"/>
+                        <field name="to_date"/>
+                    </group>
+                    <group>
+                        <field name="account_ids" widget="many2many_tags"/>
+                        <field name="partner_ids" widget="many2many_tags"/>
+                    </group>
+                </group>
+                <field name="line_ids" invisible="1"/>
+                <footer>
+                    <button string="Auto-Reconcile" name="auto_reconcile" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_account_auto_reconcile_wizard" model="ir.actions.act_window">
+        <field name="name">Auto-Reconcile</field>
+        <field name="res_model">account.auto.reconcile.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

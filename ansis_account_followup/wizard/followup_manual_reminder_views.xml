@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_followup_manual_reminder_form" model="ir.ui.view">
+        <field name="name">account_followup.manual_reminder.form</field>
+        <field name="model">account_followup.manual_reminder</field>
+        <field name="arch" type="xml">
+            <form string="Send Payment Follow-up">
+                <div class="alert alert-warning" role="alert" invisible="not missing_email or not email">
+                    Warning: Selected recipient(s) do not have an email address configured.
+                </div>
+                <group>
+                    <group>
+                        <field name="missing_email" invisible="1"/>
+                        <field name="partner_id" readonly="1"/>
+                        <field name="followup_line_id"/>
+                        <field name="email_recipient_ids" widget="many2many_tags"/>
+                    </group>
+                    <group>
+                        <field name="email"/>
+                        <field name="print_letter"/>
+                        <field name="create_activity"/>
+                    </group>
+                </group>
+                <group>
+                    <field name="subject"/>
+                    <field name="body"/>
+                </group>
+                <footer>
+                    <button name="process_followup" string="Send &amp; Process" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

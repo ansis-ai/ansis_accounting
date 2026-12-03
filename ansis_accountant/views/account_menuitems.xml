@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Rename top-level Invoicing app menu to Accounting -->
+    <menuitem id="account.menu_finance" name="Accounting"/>
+
+    <!-- Hosted Documentation Portal (Option A: Zensical + GitHub Pages) -->
+    <record id="action_open_ansis_accounting_docs" model="ir.actions.act_url">
+        <field name="name">Documentation</field>
+        <field name="url">https://ansis-ai.github.io/ansis_accounting/</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_ansis_accounting_documentation"
+              name="Documentation"
+              parent="account.menu_finance_configuration"
+              action="action_open_ansis_accounting_docs"
+              groups="account.group_account_readonly"
+              sequence="99"/>
+</odoo>

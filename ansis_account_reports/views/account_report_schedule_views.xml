@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ansis_account_report_schedule_list" model="ir.ui.view">
+        <field name="name">ansis.account.report.schedule.list</field>
+        <field name="model">ansis.account.report.schedule</field>
+        <field name="arch" type="xml">
+            <list string="Scheduled Reports">
+                <field name="name"/>
+                <field name="report_id"/>
+                <field name="export_format"/>
+                <field name="date_preset"/>
+                <field name="interval_type"/>
+                <field name="next_run_date"/>
+                <field name="last_run_at"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_ansis_account_report_schedule_form" model="ir.ui.view">
+        <field name="name">ansis.account.report.schedule.form</field>
+        <field name="model">ansis.account.report.schedule</field>
+        <field name="arch" type="xml">
+            <form string="Scheduled Report">
+                <header>
+                    <button name="action_send_now" type="object" string="Send Now" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="report_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="export_format"/>
+                            <field name="date_preset"/>
+                            <field name="interval_type"/>
+                            <field name="next_run_date"/>
+                            <field name="last_run_at"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="recipient_ids" widget="many2many_tags"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ansis_report_schedule" model="ir.actions.act_window">
+        <field name="name">Scheduled Reports</field>
+        <field name="res_model">ansis.account.report.schedule</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Report Email Send Wizard -->
+    <record id="view_account_report_send_wizard_form" model="ir.ui.view">
+        <field name="name">account.report.send.wizard.form</field>
+        <field name="model">account.report.send.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Send Report by Email">
+                <group>
+                    <group>
+                        <field name="report_id"/>
+                        <field name="company_id" invisible="1"/>
+                        <field name="export_format"/>
+                        <field name="date_preset"/>
+                    </group>
+                    <group>
+                        <field name="recipient_ids" widget="many2many_tags"/>
+                        <field name="create_schedule"/>
+                        <field name="schedule_name" invisible="not create_schedule" required="create_schedule"/>
+                        <field name="interval_type" invisible="not create_schedule"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_send" type="object" string="Send Report" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_account_report_send_wizard" model="ir.actions.act_window">
+        <field name="name">Send Report</field>
+        <field name="res_model">account.report.send.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

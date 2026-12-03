@@ -1,0 +1,59 @@
+[project]
+site_name = "ANSIS Accounting Suite — Odoo 18 Documentation"
+site_description = "Clean-room LGPL-3 Enterprise Accounting Suite for Odoo 18 Community: user guide, financial reporting, bank reconciliation, deferrals, follow-ups, Singapore IRAS IAF, and cutover runbook."
+site_author = "ANSIS Pte Ltd"
+site_url = "https://ansis-ai.github.io/ansis_accounting/"
+repo_url = "https://github.com/ansis-ai/ansis_accounting"
+repo_name = "ansis-ai/ansis_accounting"
+
+nav = [
+    { "Home" = "index.md" },
+    { "Getting Started" = "01_GETTING_STARTED.md" },
+    { "User & Operations Guide" = [
+        { "Core Accounting & Controls" = "02_CORE_ACCOUNTING_AND_CONTROLS.md" },
+        { "Bank Import & Reconciliation" = "03_BANK_IMPORT_AND_RECONCILIATION.md" },
+        { "Financial Reports & Tax" = "04_FINANCIAL_REPORTS_AND_TAX.md" },
+        { "Extended Automations (FX, Deferrals, Follow-ups)" = "05_EXTENDED_AUTOMATIONS.md" },
+        { "Singapore Statutory Reporting (IRAS IAF & GST)" = "06_SINGAPORE_STATUTORY_REPORTS.md" },
+        { "Security Roles & Access Control" = "07_SECURITY_AND_ROLES.md" }
+    ] },
+    { "Migration & UAT" = "08_ENTERPRISE_MIGRATION_AND_UAT.md" },
+    { "Architecture & Developer" = "09_ARCHITECTURE_AND_DEVELOPER.md" }
+]
+
+[project.theme]
+variant = "modern"
+features = [
+    "navigation.instant",
+    "navigation.instant.prefetch",
+    "navigation.instant.progress",
+    "navigation.tracking",
+    "navigation.tabs",
+    "navigation.tabs.sticky",
+    "navigation.top",
+    "navigation.footer",
+    "search.highlight",
+    "search.suggest",
+    "content.code.copy"
+]
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "indigo"
+accent = "indigo"
+toggle = { icon = "material/brightness-7", name = "Switch to dark mode" }
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "indigo"
+accent = "indigo"
+toggle = { icon = "material/brightness-4", name = "Switch to light mode" }
+
+[project.markdown_extensions]
+"pymdownx.arithmatex" = { generic = true }
+"pymdownx.superfences" = {}
+"pymdownx.highlight" = {}
+"pymdownx.details" = {}
+"pymdownx.snippets" = {}
+"admonition" = {}
+"tables" = {}

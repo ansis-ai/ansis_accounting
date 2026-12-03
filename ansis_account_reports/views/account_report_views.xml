@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Generic Client Action -->
+    <record id="action_ansis_account_report" model="ir.actions.client">
+        <field name="name">Accounting Report</field>
+        <field name="tag">ansis_account_report</field>
+    </record>
+
+    <!-- Per-Report Server Launchers -->
+    <record id="action_open_report_balance_sheet" model="ir.actions.server">
+        <field name="name">Balance Sheet</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.balance_sheet_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_profit_and_loss" model="ir.actions.server">
+        <field name="name">Profit and Loss</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.profit_and_loss_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_cash_flow" model="ir.actions.server">
+        <field name="name">Cash Flow Statement</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.cash_flow_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_trial_balance" model="ir.actions.server">
+        <field name="name">Trial Balance</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.trial_balance_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_general_ledger" model="ir.actions.server">
+        <field name="name">General Ledger</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.general_ledger_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_partner_ledger" model="ir.actions.server">
+        <field name="name">Partner Ledger</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.partner_ledger_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_aged_receivable" model="ir.actions.server">
+        <field name="name">Aged Receivable</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.aged_receivable_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_aged_payable" model="ir.actions.server">
+        <field name="name">Aged Payable</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.aged_payable_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_bank_reconciliation" model="ir.actions.server">
+        <field name="name">Bank Reconciliation</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('ansis_account_reports.bank_reconciliation_report').action_open_report()</field>
+    </record>
+
+    <record id="action_open_report_tax" model="ir.actions.server">
+        <field name="name">Tax Report</field>
+        <field name="model_id" ref="account.model_account_report"/>
+        <field name="state">code</field>
+        <field name="code">action = env.ref('account.generic_tax_report').action_open_report()</field>
+    </record>
+
+    <!-- UI Report Editor Views -->
+    <record id="view_account_report_list_ansis" model="ir.ui.view">
+        <field name="name">account.report.list.ansis</field>
+        <field name="model">account.report</field>
+        <field name="arch" type="xml">
+            <list string="Accounting Reports">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="root_report_id"/>
+                <field name="country_id"/>
+                <field name="custom_handler_model_id"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_account_report_form_ansis" model="ir.ui.view">
+        <field name="name">account.report.form.ansis</field>
+        <field name="model">account.report</field>
+        <field name="arch" type="xml">
+            <form string="Accounting Report">
+                <header>
+                    <button name="action_open_report" type="object" string="Open Report" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group string="General">
+                            <field name="root_report_id"/>
+                            <field name="country_id"/>
+                            <field name="availability_condition"/>
+                            <field name="custom_handler_model_id"/>
+                            <field name="default_opening_date_filter"/>
+                            <field name="integer_rounding"/>
+                            <field name="only_tax_exigible"/>
+                            <field name="active"/>
+                        </group>
+                        <group string="Filters">
+                            <field name="filter_date_range"/>
+                            <field name="filter_period_comparison"/>
+                            <field name="filter_growth_comparison"/>
+                            <field name="filter_show_draft"/>
+                            <field name="filter_unreconciled"/>
+                            <field name="filter_unfold_all"/>
+                            <field name="filter_hide_0_lines"/>
+                            <field name="filter_journals"/>
+                            <field name="filter_analytic"/>
+                            <field name="filter_partner"/>
+                            <field name="filter_account_type"/>
+                            <field name="search_bar"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Lines" name="lines">
+                            <field name="line_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="code"/>
+                                    <field name="parent_id"/>
+                                    <field name="hierarchy_level"/>
+                                    <field name="groupby"/>
+                                    <field name="foldable"/>
+                                    <field name="hide_if_zero"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Columns" name="columns">
+                            <field name="column_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="expression_label"/>
+                                    <field name="figure_type"/>
+                                    <field name="blank_if_zero"/>
+                                    <field name="sortable"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_account_report_editor" model="ir.actions.act_window">
+        <field name="name">Accounting Reports</field>
+        <field name="res_model">account.report</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_ansis_accountant" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.ansis.account.accountant</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="45"/>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='fiscalyear']" position="replace">
+                <setting id="fiscalyear" string="Fiscal Year" groups="account.group_account_user"
+                         help="Define the end of your fiscal year and optional custom fiscal year periods">
+                    <div class="content-group">
+                        <div class="row mt16">
+                            <label for="fiscalyear_last_month" string="Last Day" class="col-lg-3 o_light_label"/>
+                            <div class="col-lg-9 d-flex gap-2">
+                                <field name="fiscalyear_last_month" class="w-auto"/>
+                                <field name="fiscalyear_last_day" class="w-auto"/>
+                            </div>
+                        </div>
+                        <div class="mt16 d-flex align-items-center gap-2">
+                            <field name="group_fiscal_year"/>
+                            <label for="group_fiscal_year" class="o_light_label"/>
+                        </div>
+                        <div class="mt8" invisible="not group_fiscal_year">
+                            <button name="action_open_fiscal_years"
+                                    type="object"
+                                    string="Fiscal Years"
+                                    icon="oi-arrow-right"
+                                    class="btn-link"/>
+                        </div>
+                    </div>
+                </setting>
+                <setting id="invoicing_switch_threshold_setting" string="Invoicing Switch Threshold"
+                         groups="account.group_account_manager"
+                         help="Ignore invoices and payments posted before this threshold date">
+                    <field name="invoicing_switch_threshold"/>
+                </setting>
+                <setting id="anglo_saxon_accounting_setting" string="Anglo-Saxon Accounting"
+                         groups="account.group_account_manager"
+                         help="Record cost of goods sold when products are delivered/invoiced">
+                    <field name="anglo_saxon_accounting"/>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+</odoo>

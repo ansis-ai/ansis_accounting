@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_account_report_pdf_template">
+        <t t-call="web.html_container">
+            <t t-set="company" t-value="env.company"/>
+            <t t-call="web.external_layout">
+                <div class="page">
+                    <h2 t-esc="report_name"/>
+                    <p class="text-muted">
+                        <span t-esc="company_name"/> — <span t-esc="period_string"/>
+                    </p>
+                    <table class="table table-sm table-bordered mt-3" style="font-size: 11px;">
+                        <thead>
+                            <tr style="background-color: #f1f3f5;">
+                                <th>Description</th>
+                                <t t-foreach="columns" t-as="col">
+                                    <th class="text-end">
+                                        <span t-esc="col['name']"/>
+                                        <t t-if="col.get('column_group_label') and not col.get('is_growth')">
+                                            <br/>
+                                            <small class="text-muted" t-esc="col['column_group_label']"/>
+                                        </t>
+                                    </th>
+                                </t>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="lines" t-as="line">
+                                <t t-set="lvl" t-value="line.get('level', 0)"/>
+                                <tr t-att-style="'font-weight: bold;' if lvl &lt;= 1 else ''">
+                                    <td t-att-style="'padding-left: %spx;' % (8 + lvl * 16)">
+                                        <span t-esc="line.get('name', '')"/>
+                                    </td>
+                                    <t t-foreach="line.get('columns', [])" t-as="cell">
+                                        <td class="text-end text-nowrap" t-esc="cell.get('name', '')"/>
+                                    </t>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <record id="action_report_account_report_pdf" model="ir.actions.report">
+        <field name="name">Accounting Report PDF</field>
+        <field name="model">account.report</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">ansis_account_reports.report_account_report_pdf_template</field>
+        <field name="report_file">ansis_account_reports.report_account_report_pdf_template</field>
+        <field name="binding_model_id" eval="False"/>
+    </record>
+</odoo>

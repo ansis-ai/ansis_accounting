@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Scheduled Cron: Send Scheduled Accounting Reports -->
+    <record id="cron_ansis_send_scheduled_reports" model="ir.cron">
+        <field name="name">ANSIS Accounting: Send Scheduled Reports</field>
+        <field name="model_id" ref="model_ansis_account_report_schedule"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_send_scheduled_reports()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <!-- Scheduled Cron: Tax Return Filing Deadline Reminders -->
+    <record id="cron_ansis_tax_return_reminders" model="ir.cron">
+        <field name="name">ANSIS Accounting: Tax Return Deadline Reminders</field>
+        <field name="model_id" ref="base.model_res_company"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_send_tax_return_reminders()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

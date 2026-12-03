@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo auto_sequence="1">
+    <!-- Cash Flow Statement -->
+    <record id="cash_flow_report" model="account.report">
+        <field name="name">Cash Flow Statement</field>
+        <field name="sequence">3</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_year</field>
+        <field name="filter_period_comparison" eval="True"/>
+        <field name="filter_growth_comparison" eval="True"/>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_journals" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_cash_flow_report_handler"/>
+        <field name="column_ids">
+            <record id="cf_col_balance" model="account.report.column">
+                <field name="name">Balance</field>
+                <field name="expression_label">balance</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Trial Balance -->
+    <record id="trial_balance_report" model="account.report">
+        <field name="name">Trial Balance</field>
+        <field name="sequence">10</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_year</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_hide_0_lines">by_default</field>
+        <field name="filter_journals" eval="True"/>
+        <field name="filter_analytic" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_trial_balance_report_handler"/>
+        <field name="column_ids">
+            <record id="tb_col_init_deb" model="account.report.column">
+                <field name="name">Initial Debit</field>
+                <field name="expression_label">initial_debit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="tb_col_init_cred" model="account.report.column">
+                <field name="name">Initial Credit</field>
+                <field name="expression_label">initial_credit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="tb_col_per_deb" model="account.report.column">
+                <field name="name">Debit</field>
+                <field name="expression_label">period_debit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="tb_col_per_cred" model="account.report.column">
+                <field name="name">Credit</field>
+                <field name="expression_label">period_credit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="tb_col_end_deb" model="account.report.column">
+                <field name="name">End Debit</field>
+                <field name="expression_label">end_debit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="tb_col_end_cred" model="account.report.column">
+                <field name="name">End Credit</field>
+                <field name="expression_label">end_credit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- General Ledger -->
+    <record id="general_ledger_report" model="account.report">
+        <field name="name">General Ledger</field>
+        <field name="sequence">11</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_month</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_hide_0_lines">by_default</field>
+        <field name="filter_journals" eval="True"/>
+        <field name="filter_analytic" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_general_ledger_report_handler"/>
+        <field name="column_ids">
+            <record id="gl_col_date" model="account.report.column">
+                <field name="name">Date</field>
+                <field name="expression_label">date</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="gl_col_comm" model="account.report.column">
+                <field name="name">Communication</field>
+                <field name="expression_label">communication</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="gl_col_partner" model="account.report.column">
+                <field name="name">Partner</field>
+                <field name="expression_label">partner_name</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="gl_col_debit" model="account.report.column">
+                <field name="name">Debit</field>
+                <field name="expression_label">debit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="gl_col_credit" model="account.report.column">
+                <field name="name">Credit</field>
+                <field name="expression_label">credit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="gl_col_balance" model="account.report.column">
+                <field name="name">Balance</field>
+                <field name="expression_label">balance</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Partner Ledger -->
+    <record id="partner_ledger_report" model="account.report">
+        <field name="name">Partner Ledger</field>
+        <field name="sequence">20</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_year</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_unreconciled" eval="True"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_hide_0_lines">by_default</field>
+        <field name="filter_account_type">both</field>
+        <field name="filter_partner" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_partner_ledger_report_handler"/>
+        <field name="column_ids">
+            <record id="pl_col_journal" model="account.report.column">
+                <field name="name">Journal</field>
+                <field name="expression_label">journal_code</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="pl_col_account" model="account.report.column">
+                <field name="name">Account</field>
+                <field name="expression_label">account_code</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="pl_col_due" model="account.report.column">
+                <field name="name">Due Date</field>
+                <field name="expression_label">date_maturity</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="pl_col_match" model="account.report.column">
+                <field name="name">Matching</field>
+                <field name="expression_label">matching_number</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="pl_col_debit" model="account.report.column">
+                <field name="name">Debit</field>
+                <field name="expression_label">debit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="pl_col_credit" model="account.report.column">
+                <field name="name">Credit</field>
+                <field name="expression_label">credit</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="pl_col_balance" model="account.report.column">
+                <field name="name">Balance</field>
+                <field name="expression_label">balance</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Aged Receivable -->
+    <record id="aged_receivable_report" model="account.report">
+        <field name="name">Aged Receivable</field>
+        <field name="sequence">21</field>
+        <field name="filter_date_range" eval="False"/>
+        <field name="default_opening_date_filter">today</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_show_draft" eval="False"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_account_type">receivable</field>
+        <field name="filter_partner" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_aged_partner_balance_report_handler"/>
+        <field name="column_ids">
+            <record id="ar_col_inv_date" model="account.report.column">
+                <field name="name">Invoice Date</field>
+                <field name="expression_label">invoice_date</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ar_col_due_date" model="account.report.column">
+                <field name="name">Due Date</field>
+                <field name="expression_label">due_date</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ar_col_p0" model="account.report.column">
+                <field name="name">At Date</field>
+                <field name="expression_label">period0</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ar_col_p1" model="account.report.column">
+                <field name="name">1 - 30</field>
+                <field name="expression_label">period1</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ar_col_p2" model="account.report.column">
+                <field name="name">31 - 60</field>
+                <field name="expression_label">period2</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ar_col_p3" model="account.report.column">
+                <field name="name">61 - 90</field>
+                <field name="expression_label">period3</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ar_col_p4" model="account.report.column">
+                <field name="name">91 - 120</field>
+                <field name="expression_label">period4</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ar_col_p5" model="account.report.column">
+                <field name="name">Older</field>
+                <field name="expression_label">period5</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ar_col_total" model="account.report.column">
+                <field name="name">Total</field>
+                <field name="expression_label">total</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Aged Payable -->
+    <record id="aged_payable_report" model="account.report">
+        <field name="name">Aged Payable</field>
+        <field name="sequence">22</field>
+        <field name="filter_date_range" eval="False"/>
+        <field name="default_opening_date_filter">today</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_show_draft" eval="False"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_account_type">payable</field>
+        <field name="filter_partner" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_aged_partner_balance_report_handler"/>
+        <field name="column_ids">
+            <record id="ap_col_inv_date" model="account.report.column">
+                <field name="name">Bill Date</field>
+                <field name="expression_label">invoice_date</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ap_col_due_date" model="account.report.column">
+                <field name="name">Due Date</field>
+                <field name="expression_label">due_date</field>
+                <field name="figure_type">string</field>
+            </record>
+            <record id="ap_col_p0" model="account.report.column">
+                <field name="name">At Date</field>
+                <field name="expression_label">period0</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ap_col_p1" model="account.report.column">
+                <field name="name">1 - 30</field>
+                <field name="expression_label">period1</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ap_col_p2" model="account.report.column">
+                <field name="name">31 - 60</field>
+                <field name="expression_label">period2</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ap_col_p3" model="account.report.column">
+                <field name="name">61 - 90</field>
+                <field name="expression_label">period3</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ap_col_p4" model="account.report.column">
+                <field name="name">91 - 120</field>
+                <field name="expression_label">period4</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ap_col_p5" model="account.report.column">
+                <field name="name">Older</field>
+                <field name="expression_label">period5</field>
+                <field name="figure_type">monetary</field>
+            </record>
+            <record id="ap_col_total" model="account.report.column">
+                <field name="name">Total</field>
+                <field name="expression_label">total</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Bank Reconciliation Report -->
+    <record id="bank_reconciliation_report" model="account.report">
+        <field name="name">Bank Reconciliation</field>
+        <field name="sequence">15</field>
+        <field name="filter_date_range" eval="False"/>
+        <field name="default_opening_date_filter">today</field>
+        <field name="filter_period_comparison" eval="False"/>
+        <field name="filter_growth_comparison" eval="False"/>
+        <field name="filter_journals" eval="True"/>
+        <field name="custom_handler_model_id" ref="model_ansis_bank_reconciliation_report_handler"/>
+        <field name="column_ids">
+            <record id="bank_rec_col_balance" model="account.report.column">
+                <field name="name">Balance</field>
+                <field name="expression_label">balance</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+    </record>
+
+    <!-- Attach custom handler to CE Generic Tax Report -->
+    <record id="account.generic_tax_report" model="account.report">
+        <field name="custom_handler_model_id" ref="model_ansis_generic_tax_report_handler"/>
+    </record>
+</odoo>

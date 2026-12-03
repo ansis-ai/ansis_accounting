@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_bank_statement_import_template_list" model="ir.ui.view">
+        <field name="name">account.bank.statement.import.template.list</field>
+        <field name="model">account.bank.statement.import.template</field>
+        <field name="arch" type="xml">
+            <list string="Statement Import Templates">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="file_type"/>
+                <field name="amount_mode"/>
+                <field name="date_format"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_account_bank_statement_import_template_form" model="ir.ui.view">
+        <field name="name">account.bank.statement.import.template.form</field>
+        <field name="model">account.bank.statement.import.template</field>
+        <field name="arch" type="xml">
+            <form string="Bank Statement Import Template">
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="e.g. DBS Singapore CSV"/></h1>
+                    </div>
+                    <group>
+                        <group string="File Format">
+                            <field name="code"/>
+                            <field name="file_type"/>
+                            <field name="encoding"/>
+                            <field name="delimiter"/>
+                            <field name="has_header"/>
+                            <field name="auto_detect_header" invisible="not has_header"/>
+                            <field name="skip_rows" invisible="auto_detect_header"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active"/>
+                        </group>
+                        <group string="Amount &amp; Date Parsing">
+                            <field name="date_format"/>
+                            <field name="amount_mode"/>
+                            <field name="invert_sign"/>
+                            <field name="decimal_separator"/>
+                            <field name="thousands_separator"/>
+                        </group>
+                    </group>
+                    <group string="Column Mapping (Header Name(s) or 1-Based Column Number)">
+                        <group>
+                            <field name="date_column"/>
+                            <field name="label_column"/>
+                            <field name="amount_column" invisible="amount_mode != 'signed'"/>
+                            <field name="debit_column" invisible="amount_mode != 'debit_credit'"/>
+                            <field name="credit_column" invisible="amount_mode != 'debit_credit'"/>
+                        </group>
+                        <group>
+                            <field name="partner_column"/>
+                            <field name="ref_column"/>
+                            <field name="balance_column"/>
+                            <field name="unique_id_column"/>
+                            <field name="currency_column"/>
+                            <field name="foreign_amount_column"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_account_bank_statement_import_template_search" model="ir.ui.view">
+        <field name="name">account.bank.statement.import.template.search</field>
+        <field name="model">account.bank.statement.import.template</field>
+        <field name="arch" type="xml">
+            <search string="Statement Import Templates">
+                <field name="name"/>
+                <field name="code"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_account_bank_statement_import_template" model="ir.actions.act_window">
+        <field name="name">Statement Import Templates</field>
+        <field name="res_model">account.bank.statement.import.template</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_action_bank_statement_import_template"
+              name="Statement Import Templates"
+              parent="account.account_banks_menu"
+              action="action_account_bank_statement_import_template"
+              groups="account.group_account_user"
+              sequence="5"/>
+</odoo>

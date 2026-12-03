@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo auto_sequence="1">
+    <record id="profit_and_loss_report" model="account.report">
+        <field name="name">Profit and Loss</field>
+        <field name="sequence">2</field>
+        <field name="filter_date_range" eval="True"/>
+        <field name="default_opening_date_filter">this_year</field>
+        <field name="filter_period_comparison" eval="True"/>
+        <field name="filter_growth_comparison" eval="True"/>
+        <field name="filter_show_draft" eval="True"/>
+        <field name="filter_unfold_all">optional</field>
+        <field name="filter_hide_0_lines">optional</field>
+        <field name="filter_analytic" eval="True"/>
+        <field name="filter_budgets" eval="True"/>
+        <field name="filter_journals" eval="True"/>
+        <field name="search_bar" eval="True"/>
+        <field name="column_ids">
+            <record id="pl_column_balance" model="account.report.column">
+                <field name="name">Balance</field>
+                <field name="expression_label">balance</field>
+                <field name="figure_type">monetary</field>
+            </record>
+        </field>
+        <field name="line_ids">
+            <record id="pl_net_profit" model="account.report.line">
+                <field name="name">Net Profit</field>
+                <field name="code">PL_NET</field>
+                <field name="hierarchy_level">0</field>
+                <field name="aggregation_formula">PL_INC.balance - PL_EXP.balance</field>
+                <field name="children_ids">
+                    <record id="pl_income" model="account.report.line">
+                        <field name="name">Income</field>
+                        <field name="code">PL_INC</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="aggregation_formula">PL_GP.balance + PL_OTH_INC.balance</field>
+                        <field name="children_ids">
+                            <record id="pl_gross_profit" model="account.report.line">
+                                <field name="name">Gross Profit</field>
+                                <field name="code">PL_GP</field>
+                                <field name="hierarchy_level">2</field>
+                                <field name="aggregation_formula">PL_OP_INC.balance - PL_COR.balance</field>
+                                <field name="children_ids">
+                                    <record id="pl_operating_income" model="account.report.line">
+                                        <field name="name">Operating Income</field>
+                                        <field name="code">PL_OP_INC</field>
+                                        <field name="hierarchy_level">3</field>
+                                        <field name="foldable" eval="True"/>
+                                        <field name="groupby">account_id</field>
+                                        <field name="expression_ids">
+                                            <record id="pl_op_inc_expr" model="account.report.expression">
+                                                <field name="label">balance</field>
+                                                <field name="engine">domain</field>
+                                                <field name="formula">[('account_id.account_type', '=', 'income')]</field>
+                                                <field name="subformula">-sum</field>
+                                                <field name="date_scope">strict_range</field>
+                                            </record>
+                                        </field>
+                                    </record>
+                                    <record id="pl_cost_of_revenue" model="account.report.line">
+                                        <field name="name">Cost of Revenue</field>
+                                        <field name="code">PL_COR</field>
+                                        <field name="hierarchy_level">3</field>
+                                        <field name="foldable" eval="True"/>
+                                        <field name="groupby">account_id</field>
+                                        <field name="expression_ids">
+                                            <record id="pl_cor_expr" model="account.report.expression">
+                                                <field name="label">balance</field>
+                                                <field name="engine">domain</field>
+                                                <field name="formula">[('account_id.account_type', '=', 'expense_direct_cost')]</field>
+                                                <field name="subformula">sum</field>
+                                                <field name="date_scope">strict_range</field>
+                                            </record>
+                                        </field>
+                                    </record>
+                                </field>
+                            </record>
+                            <record id="pl_other_income" model="account.report.line">
+                                <field name="name">Other Income</field>
+                                <field name="code">PL_OTH_INC</field>
+                                <field name="hierarchy_level">2</field>
+                                <field name="foldable" eval="True"/>
+                                <field name="groupby">account_id</field>
+                                <field name="expression_ids">
+                                    <record id="pl_oth_inc_expr" model="account.report.expression">
+                                        <field name="label">balance</field>
+                                        <field name="engine">domain</field>
+                                        <field name="formula">[('account_id.account_type', '=', 'income_other')]</field>
+                                        <field name="subformula">-sum</field>
+                                        <field name="date_scope">strict_range</field>
+                                    </record>
+                                </field>
+                            </record>
+                        </field>
+                    </record>
+
+                    <record id="pl_expenses" model="account.report.line">
+                        <field name="name">Expenses</field>
+                        <field name="code">PL_EXP</field>
+                        <field name="hierarchy_level">1</field>
+                        <field name="aggregation_formula">PL_OP_EXP.balance + PL_DEP.balance</field>
+                        <field name="children_ids">
+                            <record id="pl_operating_expenses" model="account.report.line">
+                                <field name="name">Operating Expenses</field>
+                                <field name="code">PL_OP_EXP</field>
+                                <field name="hierarchy_level">2</field>
+                                <field name="foldable" eval="True"/>
+                                <field name="groupby">account_id</field>
+                                <field name="expression_ids">
+                                    <record id="pl_op_exp_expr" model="account.report.expression">
+                                        <field name="label">balance</field>
+                                        <field name="engine">domain</field>
+                                        <field name="formula">[('account_id.account_type', '=', 'expense')]</field>
+                                        <field name="subformula">sum</field>
+                                        <field name="date_scope">strict_range</field>
+                                    </record>
+                                </field>
+                            </record>
+                            <record id="pl_depreciation" model="account.report.line">
+                                <field name="name">Depreciation</field>
+                                <field name="code">PL_DEP</field>
+                                <field name="hierarchy_level">2</field>
+                                <field name="foldable" eval="True"/>
+                                <field name="groupby">account_id</field>
+                                <field name="expression_ids">
+                                    <record id="pl_dep_expr" model="account.report.expression">
+                                        <field name="label">balance</field>
+                                        <field name="engine">domain</field>
+                                        <field name="formula">[('account_id.account_type', '=', 'expense_depreciation')]</field>
+                                        <field name="subformula">sum</field>
+                                        <field name="date_scope">strict_range</field>
+                                    </record>
+                                </field>
+                            </record>
+                        </field>
+                    </record>
+                </field>
+            </record>
+        </field>
+    </record>
+</odoo>

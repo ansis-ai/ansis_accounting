@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_reconcile_wizard" model="ir.ui.view">
+        <field name="name">account.reconcile.wizard.form</field>
+        <field name="model">account.reconcile.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Reconcile">
+                <field name="company_id" invisible="1"/>
+                <field name="company_currency_id" invisible="1"/>
+                <field name="reco_currency_id" invisible="1"/>
+                <field name="reco_account_id" invisible="1"/>
+                <field name="is_write_off_required" invisible="1"/>
+                <field name="allow_partials" invisible="1"/>
+                <field name="force_partials" invisible="1"/>
+                <field name="is_rec_pay_account" invisible="1"/>
+
+                <div class="alert alert-info mb-3" role="status" invisible="not is_write_off_required">
+                    Selected items have an open residual balance of
+                    <strong><field name="amount_currency" class="oe_inline"/></strong>.
+                    Create a write-off entry or reconcile partially.
+                </div>
+
+                <group invisible="not is_write_off_required">
+                    <group string="Write-Off Details">
+                        <field name="reco_model_id"/>
+                        <field name="account_id" required="is_write_off_required"/>
+                        <field name="tax_id"/>
+                        <field name="label"/>
+                    </group>
+                    <group string="Accounting">
+                        <field name="journal_id" required="is_write_off_required"/>
+                        <field name="date" required="is_write_off_required"/>
+                        <field name="amount" groups="base.group_multi_currency"/>
+                        <field name="to_check"/>
+                    </group>
+                </group>
+
+                <group string="Selected Journal Items">
+                    <field name="move_line_ids" nolabel="1" colspan="2" readonly="1">
+                        <list>
+                            <field name="date"/>
+                            <field name="move_id"/>
+                            <field name="partner_id"/>
+                            <field name="name"/>
+                            <field name="account_id"/>
+                            <field name="amount_residual"/>
+                            <field name="amount_residual_currency" groups="base.group_multi_currency"/>
+                        </list>
+                    </field>
+                </group>
+
+                <footer>
+                    <button string="Reconcile" name="reconcile" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Partial Reconcile" name="reconcile_open" type="object" class="btn-secondary" invisible="not allow_partials"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_account_reconcile_wizard" model="ir.actions.act_window">
+        <field name="name">Reconcile</field>
+        <field name="res_model">account.reconcile.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>
