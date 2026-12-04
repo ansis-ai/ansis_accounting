@@ -364,3 +364,30 @@ class TestAccountReports(AccountTestInvoicingCommon):
         self.assertEqual(gl_acc_rows[0]["account_id"], target_account_id)
         self.assertTrue(gl_acc_rows[0]["unfolded"])
         self.assertTrue(any(l["id"].startswith("gl_aml:") for l in gl_info["lines"]))
+
+    def test_get_account_ledger_lines_pagination(self):
+        self._post_sample_activity()
+        # Post a second dated invoice to ensure >=2 receivable ledger entries for pagination
+        self.init_invoice(
+            "out_invoice",
+            partner=self.partner_a,
+            invoice_date=date(2025, 6, 20),
+            amounts=[250.0],
+            taxes=[],
+            post=True,
+        )
+        Report = self.env["account.report"]
+        bs_report = self.env.ref("ansis_account_reports.balance_sheet_report")
+        bs_opts = {"date": {"filter": "custom", "date_to": "2025-06-30"}}
+        rec_acct = self.company_data["default_account_receivable"]
+
+        page1 = Report.get_account_ledger_lines(bs_report.id, bs_opts, rec_acct.id, limit=1, offset=0)
+        page2 = Report.get_account_ledger_lines(bs_report.id, bs_opts, rec_acct.id, limit=1, offset=1)
+
+        self.assertGreaterEqual(page1["total_count"], 2)
+        self.assertEqual(len(page1["lines"]), 1)
+        self.assertEqual(len(page2["lines"]), 1)
+        self.assertNotEqual(page1["lines"][0]["id"], page2["lines"][0]["id"])
+        self.assertGreaterEqual(page1["lines"][0]["date"], page2["lines"][0]["date"])
+        self.assertTrue(page1["lines"][0]["move_id"])
+        self.assertTrue(page1["lines"][0]["move_name"])

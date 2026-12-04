@@ -1287,6 +1287,54 @@ class AccountReport(models.Model):
         }
 
     @api.model
+    def get_account_ledger_lines(self, report_id, options, account_id, limit=20, offset=0):
+        """Return paginated latest journal items for an account scoped to active report options."""
+        report = self.browse(int(report_id)).exists()
+        if not report:
+            raise UserError(_("Accounting report not found."))
+        account = self.env["account.account"].browse(int(account_id)).exists()
+        if not account:
+            raise UserError(_("Account not found."))
+
+        limit = max(1, min(int(limit or 20), 100))
+        offset = max(0, int(offset or 0))
+
+        opts = report.get_options(options or {})
+        period = opts["column_groups"][0]
+        date_scope = "from_beginning" if (opts.get("date") or {}).get("mode") == "single" else "strict_range"
+        domain = report._get_period_domain(opts, period, date_scope) + [("account_id", "=", account.id)]
+
+        Aml = self.env["account.move.line"]
+        total_count = Aml.search_count(domain)
+        amls = Aml.search(domain, order="date desc, id desc", limit=limit, offset=offset)
+
+        return {
+            "account_id": account.id,
+            "account_name": account.display_name,
+            "total_count": total_count,
+            "limit": limit,
+            "offset": offset,
+            "lines": [
+                {
+                    "id": aml.id,
+                    "move_id": aml.move_id.id,
+                    "move_name": aml.move_id.name or str(aml.id),
+                    "date": aml.date.isoformat() if aml.date else "",
+                    "partner_name": aml.partner_id.name or "",
+                    "label": aml.name or aml.ref or "",
+                    "journal_code": aml.journal_id.code or "",
+                    "debit": float(aml.debit or 0.0),
+                    "debit_formatted": report._format_figure(aml.debit or 0.0, "monetary", blank_if_zero=True),
+                    "credit": float(aml.credit or 0.0),
+                    "credit_formatted": report._format_figure(aml.credit or 0.0, "monetary", blank_if_zero=True),
+                    "balance": float(aml.balance or 0.0),
+                    "balance_formatted": report._format_figure(aml.balance or 0.0, "monetary"),
+                }
+                for aml in amls
+            ],
+        }
+
+    @api.model
     def save_annotation(self, report_id, line_key, date_to, text):
         report = self.browse(report_id).exists()
         if not report or not (text or "").strip():
