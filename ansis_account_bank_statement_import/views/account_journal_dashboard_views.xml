@@ -5,10 +5,17 @@
         <field name="model">account.journal</field>
         <field name="inherit_id" ref="account.account_journal_dashboard_kanban_view"/>
         <field name="arch" type="xml">
+            <xpath expr="//div[@name='bank_cash_buttons']" position="attributes">
+                <attribute name="class" add="flex-wrap align-items-start" separator=" "/>
+            </xpath>
+            <xpath expr="//button[@id='all_transactions_btn']" position="attributes">
+                <attribute name="class" add="text-nowrap" separator=" "/>
+            </xpath>
             <xpath expr="//div[@name='bank_cash_buttons']" position="inside">
-                <button type="object"
+                <button id="ansis_import_bank_stmt_btn"
+                        type="object"
                         name="action_import_bank_statement"
-                        class="btn btn-secondary"
+                        class="btn btn-secondary text-nowrap"
                         groups="account.group_account_basic">
                     Import
                 </button>

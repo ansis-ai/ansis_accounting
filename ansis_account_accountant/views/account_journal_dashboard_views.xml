@@ -5,13 +5,16 @@
         <field name="model">account.journal</field>
         <field name="inherit_id" ref="account.account_journal_dashboard_kanban_view"/>
         <field name="arch" type="xml">
-            <xpath expr="//div[@name='bank_cash_buttons']" position="inside">
+            <xpath expr="//div[@name='bank_cash_buttons']" position="attributes">
+                <attribute name="class" add="flex-wrap align-items-start" separator=" "/>
+            </xpath>
+            <xpath expr="//button[@id='all_transactions_btn']" position="after">
                 <button t-if="dashboard.number_to_reconcile &gt; 0"
                         type="object"
                         name="action_open_reconcile"
-                        class="btn btn-primary"
+                        class="btn btn-primary text-nowrap"
                         groups="account.group_account_user">
-                    Reconcile <t t-out="dashboard.number_to_reconcile"/> Items
+                    Reconcile <t t-out="dashboard.number_to_reconcile"/> items
                 </button>
             </xpath>
         </field>

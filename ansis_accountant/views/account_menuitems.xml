@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Rename top-level Invoicing app menu to Accounting -->
+    <!-- Rename top-level Invoicing app menu to Accounting across all active locales -->
     <menuitem id="account.menu_finance" name="Accounting"/>
+    <function model="ir.ui.menu" name="_ansis_sync_accounting_menu_name"/>
 
     <!-- Hosted Documentation Portal (Option A: Zensical + GitHub Pages) -->
     <record id="action_open_ansis_accounting_docs" model="ir.actions.act_url">

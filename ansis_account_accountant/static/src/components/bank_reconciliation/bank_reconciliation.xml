@@ -264,18 +264,14 @@
                                     </thead>
                                     <tbody>
                                         <tr class="table-light">
-                                            <td>Bank Liquidity</td>
+                                            <td class="fw-medium"
+                                                t-esc="state.lineDetail.liquidity_account_name || 'Bank Account'"/>
                                             <td t-esc="state.lineDetail.line.partner_name"/>
                                             <td t-esc="state.lineDetail.line.payment_ref"/>
                                             <td/>
-                                            <td class="text-end fw-semibold"
+                                            <td class="text-end fw-semibold text-nowrap"
                                                 t-esc="formatMoney(state.lineDetail.liquidity_balance)"/>
                                             <td/>
-                                        </tr>
-                                        <tr t-if="!state.counterpartLines.length">
-                                            <td colspan="6" class="text-center text-muted py-3">
-                                                Choose an existing entry or add a manual operation below.
-                                            </td>
                                         </tr>
                                         <t t-foreach="state.counterpartLines" t-as="cl" t-key="cl_index">
                                             <tr>
@@ -287,7 +283,7 @@
                                                         <span class="badge text-bg-secondary me-1" t-esc="tn"/>
                                                     </t>
                                                 </td>
-                                                <td class="text-end fw-semibold" t-esc="formatMoney(cl.balance)"/>
+                                                <td class="text-end fw-semibold text-nowrap" t-esc="formatMoney(cl.balance)"/>
                                                 <td class="text-end">
                                                     <button t-if="!state.lineDetail.line.is_reconciled"
                                                             type="button"
@@ -298,6 +294,24 @@
                                                 </td>
                                             </tr>
                                         </t>
+                                        <tr t-if="!state.lineDetail.line.is_reconciled &amp;&amp; Math.abs(remainingBalance) &gt;= 0.005"
+                                            class="table-warning">
+                                            <td class="fw-medium fst-italic"
+                                                t-esc="state.lineDetail.suspense_account_name || 'Bank Suspense Account'"/>
+                                            <td t-esc="state.lineDetail.line.partner_name || ''"/>
+                                            <td class="fst-italic" t-esc="state.lineDetail.line.payment_ref"/>
+                                            <td>
+                                                <span class="badge text-bg-warning">Suspense</span>
+                                            </td>
+                                            <td class="text-end fw-semibold text-nowrap"
+                                                t-esc="formatMoney(remainingBalance)"/>
+                                            <td/>
+                                        </tr>
+                                        <tr t-if="!state.counterpartLines.length">
+                                            <td colspan="6" class="text-center text-muted py-3">
+                                                Choose an existing entry or add a manual operation below.
+                                            </td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -333,13 +347,16 @@
                             <div class="d-flex flex-wrap gap-2 mb-2">
                                 <input type="text"
                                        class="form-control form-control-sm flex-grow-1"
-                                       placeholder="Search invoice, bill, partner, reference..."
+                                       placeholder="Search invoice, bill, payment, partner, reference..."
                                        t-model="state.matchQuery"
-                                       t-on-change="refreshMatchCandidates"/>
+                                       t-on-change="onMatchSearchChange"/>
                                 <div class="btn-group btn-group-sm">
                                     <button type="button"
                                             t-attf-class="btn {{state.matchFilterMode === 'all' ? 'btn-secondary' : 'btn-outline-secondary'}}"
                                             t-on-click="() => this.setMatchFilterMode('all')">All</button>
+                                    <button type="button"
+                                            t-attf-class="btn {{state.matchFilterMode === 'payment' ? 'btn-secondary' : 'btn-outline-secondary'}}"
+                                            t-on-click="() => this.setMatchFilterMode('payment')">Payments</button>
                                     <button type="button"
                                             t-attf-class="btn {{state.matchFilterMode === 'receivable' ? 'btn-secondary' : 'btn-outline-secondary'}}"
                                             t-on-click="() => this.setMatchFilterMode('receivable')">Receivables</button>
@@ -359,7 +376,7 @@
                                             <th>Journal Entry</th>
                                             <th>Partner</th>
                                             <th>Label</th>
-                                            <th class="text-end">Open Residual</th>
+                                            <th class="text-end text-nowrap">Open Residual</th>
                                             <th style="width: 72px;"/>
                                         </tr>
                                     </thead>
@@ -371,11 +388,21 @@
                                         </tr>
                                         <t t-foreach="state.matchCandidates" t-as="cand" t-key="cand.aml_id">
                                             <tr>
-                                                <td t-esc="cand.date"/>
-                                                <td class="fw-semibold" t-esc="cand.move_name"/>
+                                                <td class="text-nowrap" t-esc="cand.date"/>
+                                                <td class="text-nowrap">
+                                                    <span class="fw-semibold" t-esc="cand.move_name"/>
+                                                    <span t-if="cand.match_kind === 'payment'"
+                                                          class="badge text-bg-primary ms-1">Payment</span>
+                                                    <span t-elif="cand.match_kind === 'invoice'"
+                                                          class="badge text-bg-info ms-1">Invoice</span>
+                                                    <span t-elif="cand.match_kind === 'bill'"
+                                                          class="badge text-bg-secondary ms-1">Bill</span>
+                                                    <span t-if="cand.exact_amount_match"
+                                                          class="badge text-bg-success ms-1">Exact</span>
+                                                </td>
                                                 <td t-esc="cand.partner_name"/>
                                                 <td t-esc="cand.name"/>
-                                                <td class="text-end" t-esc="formatMoney(cand.amount_residual)"/>
+                                                <td class="text-end text-nowrap" t-esc="formatMoney(cand.amount_residual)"/>
                                                 <td class="text-end">
                                                     <button type="button"
                                                             class="btn btn-sm btn-outline-primary py-0 px-2"
@@ -388,6 +415,29 @@
                                         </t>
                                     </tbody>
                                 </table>
+                            </div>
+                            <div t-if="state.matchTotalCount &gt; 0"
+                                 class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 small text-muted">
+                                <span>
+                                    Showing <strong t-esc="matchPageStart"/>–<strong t-esc="matchPageEnd"/> of <strong t-esc="state.matchTotalCount"/>
+                                </span>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            t-att-disabled="state.matchOffset &lt;= 0"
+                                            t-on-click="prevMatchPage">
+                                        Previous
+                                    </button>
+                                    <span class="btn btn-outline-secondary disabled">
+                                        Page <t t-esc="matchPageNumber"/> / <t t-esc="matchTotalPages"/>
+                                    </span>
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            t-att-disabled="state.matchOffset + state.matchLimit &gt;= state.matchTotalCount"
+                                            t-on-click="nextMatchPage">
+                                        Next
+                                    </button>
+                                </div>
                             </div>
                         </div>
 

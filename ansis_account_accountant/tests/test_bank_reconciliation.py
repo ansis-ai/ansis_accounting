@@ -9,7 +9,6 @@ from odoo.tests import tagged
 
 @tagged("post_install", "-at_install")
 class TestBankReconciliation(AccountTestInvoicingCommon):
-
     def _create_st_line(self, amount, payment_ref="Bank Tx", partner=None, tx_date=None):
         return self.env["account.bank.statement.line"].create(
             {
@@ -30,9 +29,7 @@ class TestBankReconciliation(AccountTestInvoicingCommon):
             taxes=[],
             post=True,
         )
-        inv_line = invoice.line_ids.filtered(
-            lambda l: l.account_id == self.company_data["default_account_receivable"]
-        )
+        inv_line = invoice.line_ids.filtered(lambda l: l.account_id == self.company_data["default_account_receivable"])
         st_line = self._create_st_line(
             250.0,
             payment_ref=f"Payment {invoice.name}",
@@ -223,9 +220,7 @@ class TestBankReconciliation(AccountTestInvoicingCommon):
         toggled = service.toggle_to_check(created1["id"])
         self.assertFalse(toggled["checked"])
 
-        bulk_res = service.bulk_apply_model_and_validate(
-            [created1["id"], created2["id"]], model.id
-        )
+        bulk_res = service.bulk_apply_model_and_validate([created1["id"], created2["id"]], model.id)
         self.assertEqual(set(bulk_res["validated_ids"]), {created1["id"], created2["id"]})
 
         ws = service.get_workspace_data(journal.id, filters={"status": "reconciled"})
@@ -234,3 +229,68 @@ class TestBankReconciliation(AccountTestInvoicingCommon):
         action = journal.action_open_reconcile()
         self.assertEqual(action["type"], "ir.actions.client")
         self.assertEqual(action["tag"], "ansis_bank_reconciliation")
+
+    def test_line_detail_returns_real_gl_and_suspense_accounts(self):
+        journal = self.company_data["default_journal_bank"]
+        st_line = self._create_st_line(125.0, payment_ref="Customer Receipt")
+        detail = self.env["ansis.bank.rec.service"].get_line_detail(st_line.id)
+        self.assertEqual(detail["liquidity_account_id"], journal.default_account_id.id)
+        self.assertEqual(detail["liquidity_account_name"], journal.default_account_id.display_name)
+        self.assertEqual(detail["suspense_account_id"], journal.suspense_account_id.id)
+        self.assertEqual(detail["suspense_account_name"], journal.suspense_account_id.display_name)
+
+    def test_paginated_smart_matching_prioritizes_payments_and_excludes_suspense(self):
+        journal = self.company_data["default_journal_bank"]
+        service = self.env["ansis.bank.rec.service"]
+
+        # Create another unreconciled bank statement line (must NOT appear as a match candidate)
+        other_st_line = self._create_st_line(201.65, payment_ref="Other Unreconciled Bank Line")
+
+        # Create an open customer invoice & a posted customer payment on Outstanding Receipts
+        invoice = self.init_invoice(
+            "out_invoice",
+            partner=self.partner_a,
+            invoice_date=date(2025, 5, 1),
+            amounts=[201.65],
+            taxes=[],
+            post=True,
+        )
+        inv_num_spaced = invoice.name.replace("/", " ")
+        payment = self.env["account.payment"].create(
+            {
+                "amount": 201.65,
+                "payment_type": "inbound",
+                "partner_type": "customer",
+                "partner_id": self.partner_a.id,
+                "journal_id": journal.id,
+                "date": date(2025, 5, 2),
+                "memo": invoice.name,
+            }
+        )
+        payment.action_post()
+
+        target_st = self._create_st_line(
+            201.65,
+            payment_ref=f"{inv_num_spaced} {self.partner_a.name.upper()} SGD 201.65",
+        )
+        detail = service.get_line_detail(target_st.id)
+        candidates = detail["match_candidates"]
+        candidate_aml_ids = {c["aml_id"] for c in candidates}
+
+        # Exclude other bank statement suspense lines
+        other_susp_ids = set(other_st_line._seek_for_lines()[1].ids)
+        self.assertFalse(candidate_aml_ids & other_susp_ids)
+
+        # Smart matching prefers Partner Payment (Outstanding Receipts) first when available
+        self.assertTrue(candidates)
+        self.assertEqual(candidates[0]["match_kind"], "payment")
+        self.assertTrue(candidates[0]["exact_amount_match"])
+        self.assertTrue(detail["line"]["suggestion"])
+        self.assertEqual(detail["line"]["suggestion"]["rule_type"], "smart_match")
+        self.assertIn("Payment", detail["line"]["suggestion"]["model_name"])
+
+        # Pagination & payment filter mode
+        page = service.search_match_entries_paginated(target_st.id, filter_mode="payment", limit=50, offset=0)
+        self.assertEqual(page["limit"], 50)
+        self.assertGreaterEqual(page["total_count"], 1)
+        self.assertTrue(all(item["match_kind"] == "payment" for item in page["items"]))

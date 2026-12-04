@@ -42,6 +42,9 @@ export class BankReconciliationWorkspace extends Component {
             matchQuery: "",
             matchFilterMode: "all",
             matchCandidates: [],
+            matchLimit: 50,
+            matchOffset: 0,
+            matchTotalCount: 0,
             checkedIds: new Set(),
             bulkModelId: "",
             manualForm: {
@@ -138,6 +141,25 @@ export class BankReconciliationWorkspace extends Component {
         return this.state.checkedIds.size;
     }
 
+    get matchPageStart() {
+        return this.state.matchTotalCount ? this.state.matchOffset + 1 : 0;
+    }
+
+    get matchPageEnd() {
+        return Math.min(
+            this.state.matchOffset + this.state.matchCandidates.length,
+            this.state.matchTotalCount
+        );
+    }
+
+    get matchPageNumber() {
+        return Math.floor(this.state.matchOffset / this.state.matchLimit) + 1;
+    }
+
+    get matchTotalPages() {
+        return Math.max(1, Math.ceil(this.state.matchTotalCount / this.state.matchLimit));
+    }
+
     async loadWorkspace(preferredLineId = null) {
         if (!this.journalId) {
             const journals = await this.orm.searchRead(
@@ -194,6 +216,8 @@ export class BankReconciliationWorkspace extends Component {
                 this.state.lineDetail = null;
                 this.state.counterpartLines = [];
                 this.state.matchCandidates = [];
+                this.state.matchTotalCount = 0;
+                this.state.matchOffset = 0;
             }
         } finally {
             this.state.loading = false;
@@ -202,6 +226,7 @@ export class BankReconciliationWorkspace extends Component {
 
     async selectLine(lineId) {
         this.state.selectedLineId = lineId;
+        this.state.matchOffset = 0;
         const detail = await this.orm.call(
             "ansis.bank.rec.service",
             "get_line_detail",
@@ -209,6 +234,8 @@ export class BankReconciliationWorkspace extends Component {
         );
         this.state.lineDetail = detail;
         this.state.matchCandidates = detail.match_candidates || [];
+        this.state.matchTotalCount =
+            detail.match_candidates_total ?? this.state.matchCandidates.length;
         if (detail.line.is_reconciled) {
             this.state.counterpartLines = (detail.counterpart_lines || []).map((l) => ({ ...l }));
         } else if (detail.line.suggestion?.lines?.length) {
@@ -237,19 +264,42 @@ export class BankReconciliationWorkspace extends Component {
 
     async refreshMatchCandidates() {
         if (!this.state.selectedLineId) return;
-        this.state.matchCandidates = await this.orm.call(
+        const page = await this.orm.call(
             "ansis.bank.rec.service",
-            "search_match_entries",
+            "search_match_entries_paginated",
             [
                 this.state.selectedLineId,
                 this.state.matchQuery,
                 this.state.matchFilterMode,
+                this.state.matchLimit,
+                this.state.matchOffset,
             ]
         );
+        this.state.matchCandidates = page.items || [];
+        this.state.matchTotalCount = page.total_count || 0;
+    }
+
+    async onMatchSearchChange(ev) {
+        this.state.matchQuery = ev.target.value;
+        this.state.matchOffset = 0;
+        await this.refreshMatchCandidates();
     }
 
     async setMatchFilterMode(mode) {
         this.state.matchFilterMode = mode;
+        this.state.matchOffset = 0;
+        await this.refreshMatchCandidates();
+    }
+
+    async prevMatchPage() {
+        if (this.state.matchOffset <= 0) return;
+        this.state.matchOffset = Math.max(0, this.state.matchOffset - this.state.matchLimit);
+        await this.refreshMatchCandidates();
+    }
+
+    async nextMatchPage() {
+        if (this.state.matchOffset + this.state.matchLimit >= this.state.matchTotalCount) return;
+        this.state.matchOffset += this.state.matchLimit;
         await this.refreshMatchCandidates();
     }
 

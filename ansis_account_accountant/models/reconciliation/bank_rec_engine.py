@@ -1,12 +1,235 @@
 # -*- coding: utf-8 -*-
+import re
+
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import html2plaintext
+
+_NOISE_TOKENS = frozenset(
+    {
+        "sgd",
+        "usd",
+        "eur",
+        "gbp",
+        "myr",
+        "aud",
+        "jpy",
+        "cny",
+        "pte",
+        "ltd",
+        "inc",
+        "llc",
+        "sdn",
+        "bhd",
+        "corp",
+        "other",
+        "payment",
+        "payments",
+        "transfer",
+        "fast",
+        "ibft",
+        "giro",
+        "business",
+        "expenses",
+        "expense",
+        "manual",
+        "bank",
+    }
+)
 
 
 class AnsisBankRecService(models.AbstractModel):
     _name = "ansis.bank.rec.service"
     _description = "ANSIS Bank Reconciliation Service"
+
+    # -------------------------------------------------------------------------
+    # MATCHING & NORMALIZATION HELPERS
+    # -------------------------------------------------------------------------
+
+    @api.model
+    def _normalize_alnum(self, text):
+        return re.sub(r"[^a-z0-9]", "", (text or "").lower())
+
+    @api.model
+    def _extract_ref_tokens(self, st_line):
+        raw_parts = [st_line.payment_ref or "", st_line.ref or ""]
+        candidates = []
+        for text in raw_parts:
+            if not text:
+                continue
+            candidates.extend(re.findall(r"[A-Za-z0-9]+(?:[/-][A-Za-z0-9]+)+", text))
+            candidates.extend(re.findall(r"\b[A-Za-z]{2,8}(?:[\s/-]+\d{2,}){1,3}\b", text))
+            candidates.extend(
+                tok
+                for tok in re.findall(r"[A-Za-z0-9]{5,}", text)
+                if any(ch.isdigit() for ch in tok) and any(ch.isalpha() for ch in tok)
+            )
+        seen = set()
+        tokens = []
+        for raw in sorted(candidates, key=len, reverse=True):
+            norm = self._normalize_alnum(raw)
+            if len(norm) < 4 or norm in _NOISE_TOKENS or norm in seen:
+                continue
+            seen.add(norm)
+            tokens.append(norm)
+        return tokens[:20]
+
+    def _get_match_base_domain(self, st_line):
+        if hasattr(st_line, "_get_default_amls_matching_domain"):
+            domain = list(st_line._get_default_amls_matching_domain())
+        else:
+            domain = [
+                ("display_type", "not in", ("line_section", "line_note")),
+                ("company_id", "=", st_line.company_id.id),
+                ("parent_state", "=", "posted"),
+                ("account_id.reconcile", "=", True),
+                ("reconciled", "=", False),
+            ]
+        domain.extend(
+            [
+                ("move_id", "!=", st_line.move_id.id),
+                ("statement_line_id", "=", False),
+            ]
+        )
+        return domain
+
+    def _infer_partner_ids(self, st_line, st_blob_alnum):
+        if st_line.partner_id:
+            return [st_line.partner_id.id]
+        if not st_blob_alnum:
+            return []
+        raw_words = [
+            w for w in re.findall(r"[A-Za-z]{4,}", st_line.payment_ref or "") if w.lower() not in _NOISE_TOKENS
+        ]
+        if not raw_words:
+            return []
+        word_domain = ["|"] * (len(raw_words[:5]) - 1) + [("name", "ilike", w) for w in raw_words[:5]]
+        partners = self.env["res.partner"].search(word_domain, limit=30)
+        matched_ids = []
+        for partner in partners:
+            p_alnum = self._normalize_alnum(partner.name)
+            if len(p_alnum) >= 4 and p_alnum in st_blob_alnum:
+                matched_ids.append(partner.id)
+        return matched_ids
+
+    def _score_candidate(self, aml, st_line, liq_balance, journal_curr, comp_curr, st_blob_alnum, ref_tokens):
+        if aml.payment_id:
+            match_kind = "payment"
+            type_tier = 0
+        elif aml.move_id.move_type in ("out_invoice", "out_refund"):
+            match_kind = "invoice"
+            type_tier = 1 if liq_balance >= 0 else 2
+        elif aml.move_id.move_type in ("in_invoice", "in_refund"):
+            match_kind = "bill"
+            type_tier = 1 if liq_balance < 0 else 2
+        else:
+            match_kind = "entry"
+            type_tier = 3
+
+        expected_sign_match = (aml.amount_residual * liq_balance) > 0
+        exact_amount_match = comp_curr.is_zero(aml.amount_residual - liq_balance) or (
+            aml.currency_id == journal_curr and journal_curr.is_zero(aml.amount_residual_currency - st_line.amount)
+        )
+
+        partner_match = bool(st_line.partner_id and aml.partner_id == st_line.partner_id)
+        if not partner_match and aml.partner_id and st_blob_alnum:
+            p_alnum = self._normalize_alnum(aml.partner_id.name)
+            if len(p_alnum) >= 4 and p_alnum in st_blob_alnum:
+                partner_match = True
+
+        ref_match = False
+        if ref_tokens:
+            cand_blob = self._normalize_alnum(
+                " ".join(
+                    filter(
+                        None,
+                        [aml.move_id.name, aml.name, aml.ref, aml.move_id.payment_reference],
+                    )
+                )
+            )
+            ref_match = any(tok in cand_blob for tok in ref_tokens)
+
+        date_dist = abs((st_line.date - aml.date).days) if (st_line.date and aml.date) else 99999
+        sort_key = (
+            not (exact_amount_match and (partner_match or ref_match)),
+            type_tier,
+            not exact_amount_match,
+            not expected_sign_match,
+            not partner_match,
+            not ref_match,
+            date_dist,
+            -aml.id,
+        )
+        item = {
+            "aml_id": aml.id,
+            "move_id": aml.move_id.id,
+            "move_name": aml.move_id.name or "",
+            "date": aml.date.isoformat() if aml.date else "",
+            "date_maturity": aml.date_maturity.isoformat() if aml.date_maturity else "",
+            "partner_id": aml.partner_id.id or False,
+            "partner_name": aml.partner_id.name or "",
+            "account_id": aml.account_id.id,
+            "account_name": aml.account_id.display_name,
+            "name": aml.name or aml.ref or aml.move_id.name or "",
+            "ref": aml.ref or "",
+            "amount_residual": aml.amount_residual,
+            "suggested_counterpart_balance": comp_curr.round(-aml.amount_residual),
+            "currency_id": aml.currency_id.id,
+            "currency_symbol": aml.currency_id.symbol or comp_curr.symbol,
+            "amount_residual_currency": aml.amount_residual_currency,
+            "match_kind": match_kind,
+            "exact_amount_match": exact_amount_match,
+            "expected_sign_match": expected_sign_match,
+            "partner_match": partner_match,
+            "ref_match": ref_match,
+        }
+        return sort_key, item
+
+    def _build_smart_match_suggestion(self, st_line, candidates, liq_balance):
+        if not candidates:
+            return False
+        expected_doc_kind = "invoice" if liq_balance >= 0 else "bill"
+        strong = [
+            c for c in candidates if c.get("exact_amount_match") and (c.get("partner_match") or c.get("ref_match"))
+        ]
+        if not strong:
+            return False
+
+        best = next((c for c in strong if c.get("match_kind") == "payment"), None)
+        if best:
+            label = _("Smart Match: Partner Payment")
+        else:
+            best = next((c for c in strong if c.get("match_kind") == expected_doc_kind), None)
+            if not best:
+                return False
+            label = (
+                _("Smart Match: Customer Invoice") if expected_doc_kind == "invoice" else _("Smart Match: Vendor Bill")
+            )
+
+        line_name = f"{best['move_name']}: {best['name']}".strip(": ")
+        proposed = self._enrich_proposed_lines(
+            [
+                {
+                    "kind": "match",
+                    "aml_id": best["aml_id"],
+                    "account_id": best["account_id"],
+                    "partner_id": best["partner_id"],
+                    "name": line_name,
+                    "balance": best["suggested_counterpart_balance"],
+                    "tax_ids": [],
+                    "analytic_distribution": False,
+                }
+            ]
+        )
+        return {
+            "model_id": False,
+            "model_name": label,
+            "rule_type": "smart_match",
+            "auto_reconcile": False,
+            "to_check": False,
+            "partner_id": best["partner_id"] or st_line.partner_id.id or False,
+            "lines": proposed,
+        }
 
     # -------------------------------------------------------------------------
     # SERIALIZATION HELPERS
@@ -166,10 +389,7 @@ class AnsisBankRecService(models.AbstractModel):
             },
             "lines": [self._serialize_statement_line(l) for l in st_lines],
             "total_count": total_count,
-            "reconcile_models": [
-                {"id": m.id, "name": m.name, "rule_type": m.rule_type}
-                for m in reconcile_models
-            ],
+            "reconcile_models": [{"id": m.id, "name": m.name, "rule_type": m.rule_type} for m in reconcile_models],
             "accounts": [
                 {
                     "id": a.id,
@@ -180,16 +400,15 @@ class AnsisBankRecService(models.AbstractModel):
                 }
                 for a in accounts
             ],
-            "taxes": [
-                {"id": t.id, "name": t.name, "amount": t.amount, "amount_type": t.amount_type}
-                for t in taxes
-            ],
+            "taxes": [{"id": t.id, "name": t.name, "amount": t.amount, "amount_type": t.amount_type} for t in taxes],
         }
 
     def _serialize_attachments_for_st_line(self, st_line):
         attachments = (st_line.move_id.attachment_ids | st_line.statement_id.attachment_ids).filtered(
-            lambda a: (a.mimetype or "").startswith(("application/pdf", "image/"))
-            or (a.name or "").lower().endswith((".pdf", ".png", ".jpg", ".jpeg", ".webp"))
+            lambda a: (
+                (a.mimetype or "").startswith(("application/pdf", "image/"))
+                or (a.name or "").lower().endswith((".pdf", ".png", ".jpg", ".jpeg", ".webp"))
+            )
         )
         return [
             {
@@ -210,11 +429,9 @@ class AnsisBankRecService(models.AbstractModel):
 
         liq_lines, susp_lines, other_lines = st_line._seek_for_lines()
         comp_curr = st_line.company_id.currency_id
-        liq_balance = (
-            sum(liq_lines.mapped("balance"))
-            if liq_lines
-            else comp_curr.round(st_line.amount)
-        )
+        liq_balance = sum(liq_lines.mapped("balance")) if liq_lines else comp_curr.round(st_line.amount)
+        liq_account = liq_lines[:1].account_id or st_line.journal_id.default_account_id
+        susp_account = susp_lines[:1].account_id or st_line.journal_id.suspense_account_id
 
         counterpart_lines = []
         if st_line.is_reconciled:
@@ -249,15 +466,26 @@ class AnsisBankRecService(models.AbstractModel):
         ]
 
         summary = self._serialize_statement_line(st_line, include_suggestion=True)
-        match_candidates = self.search_match_entries(st_line.id, limit=25)
+        match_page = self.search_match_entries_paginated(st_line.id, limit=50, offset=0)
+        if not st_line.is_reconciled and not summary.get("suggestion"):
+            smart_sugg = self._build_smart_match_suggestion(st_line, match_page["items"], liq_balance)
+            if smart_sugg:
+                summary["suggestion"] = smart_sugg
 
         return {
             "line": summary,
             "liquidity_balance": liq_balance,
+            "liquidity_account_id": liq_account.id or False,
+            "liquidity_account_name": liq_account.display_name if liq_account else _("Bank Account"),
+            "suspense_account_id": susp_account.id or False,
+            "suspense_account_name": susp_account.display_name if susp_account else _("Bank Suspense Account"),
             "target_counterpart_balance": comp_curr.round(-liq_balance),
             "suspense_balance": sum(susp_lines.mapped("balance")),
             "counterpart_lines": counterpart_lines,
-            "match_candidates": match_candidates,
+            "match_candidates": match_page["items"],
+            "match_candidates_total": match_page["total_count"],
+            "match_candidates_limit": match_page["limit"],
+            "match_candidates_offset": match_page["offset"],
             "messages": messages,
             "attachments": self._serialize_attachments_for_st_line(st_line),
             "move_id": st_line.move_id.id,
@@ -265,24 +493,32 @@ class AnsisBankRecService(models.AbstractModel):
         }
 
     @api.model
-    def search_match_entries(self, st_line_id, query="", filter_mode="all", limit=40):
+    def search_match_entries_paginated(self, st_line_id, query="", filter_mode="all", limit=50, offset=0):
         st_line = self.env["account.bank.statement.line"].browse(st_line_id).exists()
         if not st_line:
             raise UserError(_("Bank statement line not found."))
 
-        domain = [
-            ("company_id", "=", st_line.company_id.id),
-            ("parent_state", "=", "posted"),
-            ("account_id.reconcile", "=", True),
-            ("reconciled", "=", False),
-            ("move_id", "!=", st_line.move_id.id),
-        ]
-        if filter_mode == "receivable":
+        limit = max(1, min(int(limit or 50), 200))
+        offset = max(0, int(offset or 0))
+        comp_curr = st_line.company_id.currency_id
+        journal_curr = st_line.foreign_currency_id or st_line.currency_id or comp_curr
+        liq_lines, _susp, _other = st_line._seek_for_lines()
+        liq_balance = sum(liq_lines.mapped("balance")) if liq_lines else comp_curr.round(st_line.amount)
+        st_blob_alnum = self._normalize_alnum(f"{st_line.payment_ref or ''} {st_line.partner_name or ''}")
+        ref_tokens = self._extract_ref_tokens(st_line)
+
+        domain = self._get_match_base_domain(st_line)
+        if filter_mode == "payment":
+            domain.append(("payment_id", "!=", False))
+        elif filter_mode == "receivable":
             domain.append(("account_id.account_type", "=", "asset_receivable"))
         elif filter_mode == "payable":
             domain.append(("account_id.account_type", "=", "liability_payable"))
-        elif filter_mode == "partner" and st_line.partner_id:
-            domain.append(("partner_id", "=", st_line.partner_id.id))
+        elif filter_mode == "partner":
+            partner_ids = self._infer_partner_ids(st_line, st_blob_alnum)
+            if not partner_ids:
+                return {"items": [], "total_count": 0, "limit": limit, "offset": offset}
+            domain.append(("partner_id", "in", partner_ids))
 
         q = (query or "").strip()
         if q:
@@ -290,44 +526,61 @@ class AnsisBankRecService(models.AbstractModel):
                 "|",
                 "|",
                 "|",
+                "|",
                 ("move_id.name", "ilike", q),
                 ("partner_id.name", "ilike", q),
                 ("name", "ilike", q),
                 ("ref", "ilike", q),
+                ("move_id.payment_reference", "ilike", q),
             ]
 
-        amls = self.env["account.move.line"].search(
-            domain, order="date desc, id desc", limit=limit
-        )
-        comp_curr = st_line.company_id.currency_id
-        results = []
-        for aml in amls:
-            # Suggest partner-matching or opposite-sign lines first
-            results.append(
-                {
-                    "aml_id": aml.id,
-                    "move_id": aml.move_id.id,
-                    "move_name": aml.move_id.name or "",
-                    "date": aml.date.isoformat() if aml.date else "",
-                    "date_maturity": aml.date_maturity.isoformat() if aml.date_maturity else "",
-                    "partner_id": aml.partner_id.id or False,
-                    "partner_name": aml.partner_id.name or "",
-                    "account_id": aml.account_id.id,
-                    "account_name": aml.account_id.display_name,
-                    "name": aml.name or aml.ref or aml.move_id.name or "",
-                    "ref": aml.ref or "",
-                    "amount_residual": aml.amount_residual,
-                    "suggested_counterpart_balance": comp_curr.round(-aml.amount_residual),
-                    "currency_id": aml.currency_id.id,
-                    "currency_symbol": aml.currency_id.symbol or comp_curr.symbol,
-                    "amount_residual_currency": aml.amount_residual_currency,
-                    "partner_match": bool(
-                        st_line.partner_id and aml.partner_id == st_line.partner_id
-                    ),
-                }
+        Aml = self.env["account.move.line"]
+        total_count = Aml.search_count(domain)
+        if total_count == 0 or offset >= total_count:
+            return {"items": [], "total_count": total_count, "limit": limit, "offset": offset}
+
+        if total_count <= 500:
+            amls = Aml.search(domain, order="date desc, id desc")
+        else:
+            pool = Aml
+            eps = 10 ** (-comp_curr.decimal_places)
+            pool |= Aml.search(
+                domain + [("amount_residual", ">=", liq_balance - eps), ("amount_residual", "<=", liq_balance + eps)],
+                order="date desc, id desc",
+                limit=200,
             )
-        results.sort(key=lambda r: (not r["partner_match"], r["date"]), reverse=False)
-        return results
+            pool |= Aml.search(domain + [("payment_id", "!=", False)], order="date desc, id desc", limit=150)
+            if st_line.partner_id:
+                pool |= Aml.search(
+                    domain + [("partner_id", "=", st_line.partner_id.id)],
+                    order="date desc, id desc",
+                    limit=200,
+                )
+            pool |= Aml.search(domain, order="date desc, id desc", limit=max(300, offset + limit))
+            amls = pool
+
+        scored = [
+            self._score_candidate(aml, st_line, liq_balance, journal_curr, comp_curr, st_blob_alnum, ref_tokens)
+            for aml in amls
+        ]
+        scored.sort(key=lambda pair: pair[0])
+        page_items = [pair[1] for pair in scored[offset : offset + limit]]
+        return {
+            "items": page_items,
+            "total_count": total_count,
+            "limit": limit,
+            "offset": offset,
+        }
+
+    @api.model
+    def search_match_entries(self, st_line_id, query="", filter_mode="all", limit=50, offset=0):
+        return self.search_match_entries_paginated(
+            st_line_id,
+            query=query,
+            filter_mode=filter_mode,
+            limit=limit,
+            offset=offset,
+        )["items"]
 
     @api.model
     def apply_reconcile_model(self, st_line_id, model_id):
@@ -413,9 +666,7 @@ class AnsisBankRecService(models.AbstractModel):
         return [base_line] + tax_lines
 
     @api.model
-    def validate_reconciliation(
-        self, st_line_id, counterpart_lines, partner_id=False, to_check=False
-    ):
+    def validate_reconciliation(self, st_line_id, counterpart_lines, partner_id=False, to_check=False):
         st_line = self.env["account.bank.statement.line"].browse(st_line_id).exists()
         if not st_line:
             raise UserError(_("Bank statement line not found."))
@@ -430,14 +681,11 @@ class AnsisBankRecService(models.AbstractModel):
         liq_balance = comp_curr.round(sum(liq_lines.mapped("balance")))
         target_counterpart_balance = comp_curr.round(-liq_balance)
 
-        total_counterpart = comp_curr.round(
-            sum(float(item.get("balance") or 0.0) for item in counterpart_lines)
-        )
+        total_counterpart = comp_curr.round(sum(float(item.get("balance") or 0.0) for item in counterpart_lines))
         if not comp_curr.is_zero(total_counterpart - target_counterpart_balance):
             raise UserError(
                 _(
-                    "Counterpart lines must balance the statement line "
-                    "(expected %(expected).2f, got %(got).2f).",
+                    "Counterpart lines must balance the statement line (expected %(expected).2f, got %(got).2f).",
                     expected=target_counterpart_balance,
                     got=total_counterpart,
                 )
@@ -451,9 +699,7 @@ class AnsisBankRecService(models.AbstractModel):
         if move.state == "posted":
             move.button_draft()
 
-        line_commands = [
-            Command.delete(l.id) for l in (susp_lines | other_lines)
-        ]
+        line_commands = [Command.delete(l.id) for l in (susp_lines | other_lines)]
 
         # Track created match lines by unique sequence + excluding original liquidity lines.
         kept_line_ids = set(liq_lines.ids)
@@ -466,17 +712,13 @@ class AnsisBankRecService(models.AbstractModel):
             if aml_id:
                 target_aml = Aml.browse(aml_id).exists()
                 if not target_aml or target_aml.reconciled:
-                    raise UserError(
-                        _("Selected journal item is missing or already reconciled.")
-                    )
+                    raise UserError(_("Selected journal item is missing or already reconciled."))
                 bal = comp_curr.round(float(spec.get("balance") or 0.0))
                 aml_curr = target_aml.currency_id or comp_curr
                 if aml_curr != comp_curr and spec.get("amount_currency") is not None:
                     amt_curr = aml_curr.round(float(spec["amount_currency"]))
                 elif aml_curr != comp_curr:
-                    amt_curr = comp_curr._convert(
-                        bal, aml_curr, st_line.company_id, st_line.date
-                    )
+                    amt_curr = comp_curr._convert(bal, aml_curr, st_line.company_id, st_line.date)
                 else:
                     amt_curr = bal
                 vals = {
@@ -510,19 +752,14 @@ class AnsisBankRecService(models.AbstractModel):
         ).write(move_write_vals)
 
         if partner_id and st_line.partner_id.id != partner_id:
-            st_line.with_context(skip_account_move_synchronization=True).write(
-                {"partner_id": partner_id}
-            )
+            st_line.with_context(skip_account_move_synchronization=True).write({"partner_id": partner_id})
 
         move.action_post()
 
         for seq, target_aml in match_pairs:
             new_line = move.line_ids.filtered(
                 lambda l, s=seq, acc=target_aml.account_id: (
-                    l.id not in kept_line_ids
-                    and l.sequence == s
-                    and l.account_id == acc
-                    and not l.reconciled
+                    l.id not in kept_line_ids and l.sequence == s and l.account_id == acc and not l.reconciled
                 )
             )[:1]
             if new_line:
@@ -544,9 +781,7 @@ class AnsisBankRecService(models.AbstractModel):
         if not st_line:
             raise UserError(_("Bank statement line not found."))
         new_checked = not bool(st_line.move_id.checked)
-        st_line.move_id.with_context(skip_account_move_synchronization=True).write(
-            {"checked": new_checked}
-        )
+        st_line.move_id.with_context(skip_account_move_synchronization=True).write({"checked": new_checked})
         return {"checked": new_checked}
 
     @api.model
@@ -619,9 +854,7 @@ class AnsisBankRecService(models.AbstractModel):
         }
 
     @api.model
-    def bulk_auto_validate_suggestions(
-        self, journal_id, st_line_ids=None, only_auto=False
-    ):
+    def bulk_auto_validate_suggestions(self, journal_id, st_line_ids=None, only_auto=False):
         domain = [
             ("journal_id", "=", journal_id),
             ("move_id.state", "=", "posted"),

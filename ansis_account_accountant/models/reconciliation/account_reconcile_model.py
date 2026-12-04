@@ -2,7 +2,6 @@
 import re
 
 from dateutil.relativedelta import relativedelta
-
 from odoo import api, fields, models
 from odoo.tools import html2plaintext
 
@@ -46,19 +45,13 @@ class AccountReconcileModel(models.Model):
             return False
         if self.match_amount == "greater" and abs_amt <= self.match_amount_min:
             return False
-        if self.match_amount == "between" and not (
-            self.match_amount_min <= abs_amt <= self.match_amount_max
-        ):
+        if self.match_amount == "between" and not (self.match_amount_min <= abs_amt <= self.match_amount_max):
             return False
 
         note_text = html2plaintext(st_line.narration or "")
-        if not self._match_text_condition(
-            st_line.payment_ref, self.match_label, self.match_label_param
-        ):
+        if not self._match_text_condition(st_line.payment_ref, self.match_label, self.match_label_param):
             return False
-        if not self._match_text_condition(
-            note_text, self.match_note, self.match_note_param
-        ):
+        if not self._match_text_condition(note_text, self.match_note, self.match_note_param):
             return False
         if not self._match_text_condition(
             st_line.transaction_type,
@@ -73,9 +66,7 @@ class AccountReconcileModel(models.Model):
                 return False
             if self.match_partner_ids and partner not in self.match_partner_ids:
                 return False
-            if self.match_partner_category_ids and not (
-                partner.category_id & self.match_partner_category_ids
-            ):
+            if self.match_partner_category_ids and not (partner.category_id & self.match_partner_category_ids):
                 return False
 
         return True
@@ -90,16 +81,12 @@ class AccountReconcileModel(models.Model):
             note_ok = True
             if mapping.payment_ref_regex:
                 try:
-                    label_ok = bool(
-                        re.search(mapping.payment_ref_regex, label_text, re.IGNORECASE)
-                    )
+                    label_ok = bool(re.search(mapping.payment_ref_regex, label_text, re.IGNORECASE))
                 except re.error:
                     label_ok = False
             if mapping.narration_regex:
                 try:
-                    note_ok = bool(
-                        re.search(mapping.narration_regex, note_text, re.IGNORECASE)
-                    )
+                    note_ok = bool(re.search(mapping.narration_regex, note_text, re.IGNORECASE))
                 except re.error:
                     note_ok = False
             if label_ok and note_ok:
@@ -226,37 +213,21 @@ class AccountReconcileModel(models.Model):
         return pct <= self.payment_tolerance_param + 1e-6
 
     def _match_invoices(self, st_line):
-        """Match st_line against open posted receivable/payable journal items."""
+        """Match st_line against open posted payments, invoices, and bills."""
         self.ensure_one()
         comp_curr = st_line.company_id.currency_id
         liq_lines, _susp, _other = st_line._seek_for_lines()
-        liq_balance = (
-            sum(liq_lines.mapped("balance"))
-            if liq_lines
-            else comp_curr.round(st_line.amount)
-        )
+        liq_balance = sum(liq_lines.mapped("balance")) if liq_lines else comp_curr.round(st_line.amount)
         # Counterpart lines must sum to target_balance = -liq_balance.
         target_balance = comp_curr.round(-liq_balance)
         if comp_curr.is_zero(target_balance):
             return False
 
         partner = st_line.partner_id or self._resolve_partner_from_mapping(st_line)
-        domain = [
-            ("company_id", "=", st_line.company_id.id),
-            ("parent_state", "=", "posted"),
-            ("account_id.reconcile", "=", True),
-            ("reconciled", "=", False),
-            ("move_id", "!=", st_line.move_id.id),
-            (
-                "account_id.account_type",
-                "in",
-                ("asset_receivable", "liability_payable"),
-            ),
-        ]
+        rec_service = self.env["ansis.bank.rec.service"]
+        domain = rec_service._get_match_base_domain(st_line)
         if self.past_months_limit:
-            cutoff = (st_line.date or fields.Date.today()) - relativedelta(
-                months=self.past_months_limit
-            )
+            cutoff = (st_line.date or fields.Date.today()) - relativedelta(months=self.past_months_limit)
             domain.append(("date", ">=", cutoff))
         if partner:
             domain.append(("partner_id", "=", partner.id))
@@ -264,31 +235,33 @@ class AccountReconcileModel(models.Model):
             st_curr = st_line.foreign_currency_id or st_line.currency_id or comp_curr
             domain.append(("currency_id", "=", st_curr.id))
 
-        # Opposite sign to target_balance? Wait: an open customer invoice has
-        # amount_residual > 0 (debit on AR), and a bank receipt has liq_balance > 0,
-        # so target_balance < 0 (credit on AR). Thus candidate aml.amount_residual
-        # has the SAME sign as -target_balance (= liq_balance).
+        # Opposite sign to target_balance? Wait: an open customer invoice or outstanding receipt
+        # has amount_residual > 0, and a bank receipt has liq_balance > 0,
+        # so target_balance < 0. Thus candidate aml.amount_residual has the SAME sign as liq_balance.
         if target_balance < 0:
             domain.append(("amount_residual", ">", 0))
         else:
             domain.append(("amount_residual", "<", 0))
 
         order = "date asc, id asc" if self.matching_order == "old_first" else "date desc, id desc"
-        candidates = self.env["account.move.line"].search(domain, order=order, limit=60)
+        candidates = self.env["account.move.line"].search(domain, order=order, limit=100)
         if not candidates:
             return False
 
         tokens = self._collect_search_tokens(st_line)
+        norm_tokens = [rec_service._normalize_alnum(t) for t in tokens if len(rec_service._normalize_alnum(t)) >= 3]
 
         def _token_score(aml):
-            if not tokens:
+            if not tokens and not norm_tokens:
                 return 0
-            text = " ".join(
-                filter(None, [aml.move_id.name, aml.ref, aml.name, aml.move_id.payment_reference])
-            ).lower()
-            return sum(1 for t in tokens if t.lower() in text)
+            raw_text = " ".join(filter(None, [aml.move_id.name, aml.ref, aml.name, aml.move_id.payment_reference]))
+            low_text = raw_text.lower()
+            norm_text = rec_service._normalize_alnum(raw_text)
+            hits = sum(1 for t in tokens if t.lower() in low_text)
+            hits += sum(1 for nt in norm_tokens if nt in norm_text)
+            return hits
 
-        if tokens:
+        if tokens or norm_tokens:
             token_hits = candidates.filtered(lambda a: _token_score(a) > 0)
             if token_hits:
                 candidates = token_hits
@@ -297,10 +270,16 @@ class AccountReconcileModel(models.Model):
             # Avoid blind matching without either a partner or reference match
             return False
 
+        # Prioritize partner payment transactions (Outstanding Receipts/Payments) before invoices/bills
+        ordered_candidates = sorted(
+            candidates,
+            key=lambda a: (0 if a.payment_id else 1, -_token_score(a)),
+        )
+
         # 1. Single exact or tolerance match first
         selected = self.env["account.move.line"]
         matched_bal = 0.0
-        for aml in candidates:
+        for aml in ordered_candidates:
             cand_counterpart = comp_curr.round(-aml.amount_residual)
             if comp_curr.is_zero(cand_counterpart - target_balance):
                 selected = aml
@@ -311,7 +290,7 @@ class AccountReconcileModel(models.Model):
         if not selected:
             running = 0.0
             picked = self.env["account.move.line"]
-            for aml in candidates:
+            for aml in ordered_candidates:
                 cand_counterpart = comp_curr.round(-aml.amount_residual)
                 if abs(running + cand_counterpart) <= abs(target_balance) + 1e-6:
                     picked |= aml
@@ -321,9 +300,9 @@ class AccountReconcileModel(models.Model):
             if picked and self._is_within_tolerance(target_balance, running):
                 selected = picked
                 matched_bal = running
-            elif candidates:
+            elif ordered_candidates:
                 # Try single tolerance match on best candidate
-                best = candidates[0]
+                best = ordered_candidates[0]
                 cand_counterpart = comp_curr.round(-best.amount_residual)
                 if self._is_within_tolerance(target_balance, cand_counterpart):
                     selected = best
@@ -352,9 +331,7 @@ class AccountReconcileModel(models.Model):
         residual_gap = comp_curr.round(target_balance - matched_bal)
         if not comp_curr.is_zero(residual_gap):
             if self.line_ids:
-                writeoff_lines = self._compute_writeoff_lines(
-                    st_line, residual_gap, partner=partner
-                )
+                writeoff_lines = self._compute_writeoff_lines(st_line, residual_gap, partner=partner)
                 counterparts.extend(writeoff_lines)
             else:
                 # Cannot auto-balance gap without a tolerance write-off account
@@ -384,15 +361,9 @@ class AccountReconcileModel(models.Model):
         if self.rule_type in ("writeoff_button", "writeoff_suggestion"):
             liq_lines, _susp, _other = st_line._seek_for_lines()
             comp_curr = st_line.company_id.currency_id
-            liq_bal = (
-                sum(liq_lines.mapped("balance"))
-                if liq_lines
-                else comp_curr.round(st_line.amount)
-            )
+            liq_bal = sum(liq_lines.mapped("balance")) if liq_lines else comp_curr.round(st_line.amount)
             target_balance = comp_curr.round(-liq_bal)
-            lines = self._compute_writeoff_lines(
-                st_line, target_balance, partner=partner
-            )
+            lines = self._compute_writeoff_lines(st_line, target_balance, partner=partner)
             if not lines:
                 return False
             return {

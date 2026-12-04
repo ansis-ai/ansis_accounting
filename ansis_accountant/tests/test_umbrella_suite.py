@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from odoo.tests import TransactionCase, tagged
 
+from ..hooks import sync_accounting_menu_translations
+
 
 @tagged("post_install", "-at_install")
 class TestUmbrellaSuite(TransactionCase):
@@ -20,3 +22,11 @@ class TestUmbrellaSuite(TransactionCase):
 
         finance_menu = self.env.ref("account.menu_finance")
         self.assertEqual(finance_menu.name, "Accounting")
+
+        # Simulate another active English locale still carrying "Invoicing" and verify sync updates it
+        lang_gb = self.env["res.lang"].with_context(active_test=False).search([("code", "=", "en_GB")], limit=1)
+        if lang_gb:
+            lang_gb.write({"active": True})
+            finance_menu.with_context(lang="en_GB").write({"name": "Invoicing"})
+            sync_accounting_menu_translations(self.env, uninstall=False)
+            self.assertEqual(finance_menu.with_context(lang="en_GB").name, "Accounting")
