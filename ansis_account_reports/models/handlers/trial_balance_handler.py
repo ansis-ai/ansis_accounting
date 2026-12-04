@@ -84,6 +84,7 @@ class AnsisTrialBalanceReportHandler(models.AbstractModel):
                     acc.display_name,
                     cols,
                     level=2,
+                    account_id=acc.id,
                 )
             )
 

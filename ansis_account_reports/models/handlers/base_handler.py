@@ -45,6 +45,7 @@ class AnsisAccountReportCustomHandler(models.AbstractModel):
         unfoldable=False,
         unfolded=False,
         parent_id=None,
+        account_id=False,
     ):
         return {
             "id": line_id,
@@ -54,5 +55,6 @@ class AnsisAccountReportCustomHandler(models.AbstractModel):
             "unfoldable": unfoldable,
             "unfolded": unfolded,
             "parent_id": parent_id,
+            "account_id": account_id,
             "columns": columns,
         }
