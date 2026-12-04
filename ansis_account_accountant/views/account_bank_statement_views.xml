@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Enterprise-style Bank Statement Line List View -->
+    <record id="view_bank_statement_line_list_ansis" model="ir.ui.view">
+        <field name="name">account.bank.statement.line.list.ansis</field>
+        <field name="model">account.bank.statement.line</field>
+        <field name="priority" eval="10"/>
+        <field name="arch" type="xml">
+            <list string="Bank Transactions"
+                  editable="top"
+                  default_order="internal_index desc, id desc"
+                  decoration-muted="is_reconciled"
+                  decoration-danger="statement_id and (not statement_complete or not statement_valid)">
+                <header>
+                    <button name="action_import_bank_statement"
+                            type="object"
+                            string="Upload"
+                            icon="fa-upload"
+                            class="btn-secondary"
+                            display="always"
+                            groups="account.group_account_user"/>
+                    <button name="action_open_reconciliation_workspace"
+                            type="object"
+                            string="Reconciliation"
+                            icon="fa-columns"
+                            class="btn-secondary"
+                            display="always"
+                            groups="account.group_account_user"/>
+                </header>
+                <field name="company_id" column_invisible="True"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="state" column_invisible="True"/>
+                <field name="is_reconciled" column_invisible="True"/>
+                <field name="statement_complete" column_invisible="True"/>
+                <field name="statement_valid" column_invisible="True"/>
+                <field name="internal_index" column_invisible="True"/>
+
+                <field name="date"/>
+                <field name="payment_ref" string="Label" required="1"/>
+                <field name="partner_id"/>
+                <field name="ref" optional="hide"/>
+                <field name="journal_id"
+                       optional="hide"
+                       readonly="id"
+                       domain="[('type', 'in', ('bank', 'cash', 'credit'))]"/>
+                <field name="amount"
+                       widget="monetary"
+                       options="{'currency_field': 'currency_id'}"
+                       sum="Total"/>
+                <field name="running_balance"
+                       widget="monetary"
+                       options="{'currency_field': 'currency_id'}"
+                       readonly="1"/>
+                <field name="statement_id"
+                       widget="many2one"
+                       readonly="1"
+                       decoration-danger="statement_id and (not statement_complete or not statement_valid)"/>
+                <button name="action_open_reconcile_line"
+                        type="object"
+                        string="Match"
+                        class="btn-primary"
+                        invisible="is_reconciled"
+                        groups="account.group_account_user"/>
+                <button name="action_open_reconcile_line"
+                        type="object"
+                        string="Matched"
+                        icon="fa-check"
+                        class="btn-outline-success"
+                        invisible="not is_reconciled"
+                        groups="account.group_account_readonly"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_bank_statement_line_form_ansis" model="ir.ui.view">
+        <field name="name">account.bank.statement.line.form.ansis</field>
+        <field name="model">account.bank.statement.line</field>
+        <field name="priority" eval="10"/>
+        <field name="arch" type="xml">
+            <form string="Bank Transaction">
+                <header>
+                    <button name="action_open_reconcile_line"
+                            type="object"
+                            string="Match"
+                            class="btn-primary"
+                            groups="account.group_account_user"/>
+                </header>
+                <sheet>
+                    <field name="company_id" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <group>
+                        <group>
+                            <field name="date"/>
+                            <field name="payment_ref" string="Label" required="1"/>
+                            <field name="partner_id"/>
+                            <field name="journal_id"
+                                   readonly="id"
+                                   domain="[('type', 'in', ('bank', 'cash', 'credit'))]"/>
+                        </group>
+                        <group>
+                            <field name="amount"
+                                   widget="monetary"
+                                   options="{'currency_field': 'currency_id'}"/>
+                            <field name="running_balance"
+                                   widget="monetary"
+                                   options="{'currency_field': 'currency_id'}"
+                                   readonly="1"/>
+                            <field name="statement_id" readonly="1"/>
+                            <field name="ref"/>
+                            <field name="is_reconciled" readonly="1"/>
+                            <field name="move_id" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_bank_statement_line_search_ansis" model="ir.ui.view">
+        <field name="name">account.bank.statement.line.search.ansis</field>
+        <field name="model">account.bank.statement.line</field>
+        <field name="priority" eval="10"/>
+        <field name="arch" type="xml">
+            <search string="Search Bank Transactions">
+                <field name="payment_ref" string="Label"/>
+                <field name="partner_id"/>
+                <field name="ref"/>
+                <field name="statement_id"/>
+                <field name="journal_id" domain="[('type', 'in', ('bank', 'cash', 'credit'))]"/>
+                <field name="amount"/>
+                <filter name="not_matched" string="Not Matched" domain="[('is_reconciled', '=', False)]"/>
+                <filter name="matched" string="Matched" domain="[('is_reconciled', '=', True)]"/>
+                <filter name="to_check" string="To Check" domain="[('move_id.checked', '=', False)]"/>
+                <separator/>
+                <filter name="deposits" string="Deposits" domain="[('amount', '&gt;', 0)]"/>
+                <filter name="payments" string="Payments" domain="[('amount', '&lt;', 0)]"/>
+                <separator/>
+                <filter name="filter_date" date="date"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_statement" string="Statement" context="{'group_by': 'statement_id'}"/>
+                    <filter name="group_journal" string="Journal" context="{'group_by': 'journal_id'}"/>
+                    <filter name="group_partner" string="Partner" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_date" string="Date" context="{'group_by': 'date'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_bank_statement_line_list" model="ir.actions.act_window">
+        <field name="name">Bank Transactions</field>
+        <field name="res_model">account.bank.statement.line</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_bank_statement_line_list_ansis"/>
+        <field name="search_view_id" ref="view_bank_statement_line_search_ansis"/>
+    </record>
+
+    <!-- Bank Statement List Drill-Down -> Enterprise Line List View -->
+    <record id="view_bank_statement_tree_ansis" model="ir.ui.view">
+        <field name="name">account.bank.statement.list.ansis</field>
+        <field name="model">account.bank.statement</field>
+        <field name="inherit_id" ref="account.view_bank_statement_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="action">action_open_statement_lines</attribute>
+                <attribute name="type">object</attribute>
+            </xpath>
+            <xpath expr="//field[@name='balance_end_real']" position="after">
+                <button name="action_open_statement_lines"
+                        type="object"
+                        string="Transactions"
+                        icon="fa-list"
+                        class="btn-link"/>
+                <button name="action_open_statement_form"
+                        type="object"
+                        string="Details"
+                        icon="fa-pencil"
+                        class="btn-link text-muted"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Clean Bank Statement Form View (Replaces bare auto-generated Community form) -->
+    <record id="view_bank_statement_form_ansis" model="ir.ui.view">
+        <field name="name">account.bank.statement.form.ansis</field>
+        <field name="model">account.bank.statement</field>
+        <field name="priority" eval="10"/>
+        <field name="arch" type="xml">
+            <form string="Bank Statement">
+                <header>
+                    <button name="action_open_statement_lines"
+                            type="object"
+                            string="View Transactions"
+                            class="btn-primary"/>
+                    <button name="action_open_reconcile"
+                            type="object"
+                            string="Reconcile"
+                            class="btn-secondary"
+                            invisible="not journal_id"
+                            groups="account.group_account_user"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning mb-3"
+                         role="alert"
+                         invisible="not problem_description">
+                        <field name="problem_description" nolabel="1"/>
+                    </div>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_statement_lines"
+                                type="object"
+                                class="oe_stat_button"
+                                icon="fa-list"
+                                string="Transactions"/>
+                    </div>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="is_complete" invisible="1"/>
+                    <field name="is_valid" invisible="1"/>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="e.g. DBS NOV 2026"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="journal_id" readonly="1"/>
+                            <field name="date"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="balance_start"
+                                   widget="monetary"
+                                   options="{'currency_field': 'currency_id'}"/>
+                            <field name="balance_end"
+                                   widget="monetary"
+                                   options="{'currency_field': 'currency_id'}"/>
+                            <field name="balance_end_real"
+                                   widget="monetary"
+                                   options="{'currency_field': 'currency_id'}"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Statement Lines" name="statement_lines">
+                            <field name="line_ids"
+                                   context="{'default_journal_id': journal_id, 'default_statement_id': id}">
+                                <list string="Statement Lines"
+                                      editable="bottom"
+                                      decoration-muted="is_reconciled">
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="journal_id" column_invisible="True"/>
+                                    <field name="date"/>
+                                    <field name="payment_ref" string="Label" required="1"/>
+                                    <field name="partner_id"/>
+                                    <field name="ref" optional="hide"/>
+                                    <field name="amount"
+                                           widget="monetary"
+                                           options="{'currency_field': 'currency_id'}"
+                                           sum="Total"/>
+                                    <field name="running_balance"
+                                           widget="monetary"
+                                           options="{'currency_field': 'currency_id'}"
+                                           readonly="1"/>
+                                    <field name="is_reconciled" string="Matched" readonly="1"/>
+                                    <button name="action_open_reconcile_line"
+                                            type="object"
+                                            string="Match"
+                                            class="btn-primary"
+                                            invisible="is_reconciled"
+                                            groups="account.group_account_user"/>
+                                    <button name="action_open_reconcile_line"
+                                            type="object"
+                                            string="View"
+                                            icon="fa-check"
+                                            class="btn-outline-secondary"
+                                            invisible="not is_reconciled"
+                                            groups="account.group_account_readonly"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Attachments" name="attachments">
+                            <field name="attachment_ids" widget="many2many_binary"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

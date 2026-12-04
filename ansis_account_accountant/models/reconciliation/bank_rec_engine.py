@@ -297,11 +297,17 @@ class AnsisBankRecService(models.AbstractModel):
         filters = filters or {}
         status = filters.get("status", "unreconciled")
         search = (filters.get("search") or "").strip()
+        statement_id = filters.get("statement_id")
+        focus_line_id = filters.get("focus_line_id")
 
         domain = [
             ("journal_id", "=", journal.id),
             ("move_id.state", "=", "posted"),
         ]
+        active_stmt = self.env["account.bank.statement"]
+        if statement_id:
+            domain.append(("statement_id", "=", int(statement_id)))
+            active_stmt = self.env["account.bank.statement"].browse(int(statement_id)).exists()
         if status == "unreconciled":
             domain.append(("is_reconciled", "=", False))
         elif status == "reconciled":
@@ -326,6 +332,10 @@ class AnsisBankRecService(models.AbstractModel):
             limit=limit,
             offset=offset,
         )
+        if focus_line_id and int(focus_line_id) not in st_lines.ids:
+            focus_line = StatementLine.browse(int(focus_line_id)).exists()
+            if focus_line and focus_line.journal_id == journal and focus_line.move_id.state == "posted":
+                st_lines = focus_line | st_lines
 
         unreconciled_count = StatementLine.search_count(
             [
@@ -386,6 +396,8 @@ class AnsisBankRecService(models.AbstractModel):
                 else 0.0,
                 "has_last_statement": bool(journal.last_statement_id),
                 "number_to_reconcile": unreconciled_count,
+                "active_statement_id": active_stmt.id if active_stmt else False,
+                "active_statement_name": active_stmt.name if active_stmt else "",
             },
             "lines": [self._serialize_statement_line(l) for l in st_lines],
             "total_count": total_count,
@@ -466,7 +478,7 @@ class AnsisBankRecService(models.AbstractModel):
         ]
 
         summary = self._serialize_statement_line(st_line, include_suggestion=True)
-        match_page = self.search_match_entries_paginated(st_line.id, limit=50, offset=0)
+        match_page = self.search_match_entries_paginated(st_line.id, limit=20, offset=0)
         if not st_line.is_reconciled and not summary.get("suggestion"):
             smart_sugg = self._build_smart_match_suggestion(st_line, match_page["items"], liq_balance)
             if smart_sugg:
@@ -493,12 +505,12 @@ class AnsisBankRecService(models.AbstractModel):
         }
 
     @api.model
-    def search_match_entries_paginated(self, st_line_id, query="", filter_mode="all", limit=50, offset=0):
+    def search_match_entries_paginated(self, st_line_id, query="", filter_mode="all", limit=20, offset=0):
         st_line = self.env["account.bank.statement.line"].browse(st_line_id).exists()
         if not st_line:
             raise UserError(_("Bank statement line not found."))
 
-        limit = max(1, min(int(limit or 50), 200))
+        limit = max(1, min(int(limit or 20), 200))
         offset = max(0, int(offset or 0))
         comp_curr = st_line.company_id.currency_id
         journal_curr = st_line.foreign_currency_id or st_line.currency_id or comp_curr
@@ -573,7 +585,7 @@ class AnsisBankRecService(models.AbstractModel):
         }
 
     @api.model
-    def search_match_entries(self, st_line_id, query="", filter_mode="all", limit=50, offset=0):
+    def search_match_entries(self, st_line_id, query="", filter_mode="all", limit=20, offset=0):
         return self.search_match_entries_paginated(
             st_line_id,
             query=query,

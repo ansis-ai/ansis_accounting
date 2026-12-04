@@ -39,6 +39,7 @@ Clean-room LGPL-3 replacement for Enterprise account_accountant:
         "views/account_move_views.xml",
         "views/account_journal_dashboard_views.xml",
         "views/bank_rec_views.xml",
+        "views/account_bank_statement_views.xml",
         "views/res_config_settings_views.xml",
         "views/digest_views.xml",
         "views/account_menuitems.xml",
