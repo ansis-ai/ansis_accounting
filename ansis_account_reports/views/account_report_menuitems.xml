@@ -54,10 +54,6 @@
                   name="Journal Audit"
                   action="action_open_report_journal_audit"
                   sequence="4"/>
-        <menuitem id="menu_action_report_multicurrency_revaluation"
-                  name="Unrealized Currency Gains/Losses"
-                  action="action_open_report_multicurrency_revaluation"
-                  sequence="5"/>
     </menuitem>
 
     <!-- Reporting -> Partner Reports -->
@@ -80,19 +76,25 @@
               groups="account.group_account_readonly"
               sequence="3"/>
 
-    <!-- Reporting -> Management -> Deferred Revenue / Expense -->
+    <!-- Reporting -> Management -> Unrealized Currency Gains/Losses, Deferred Revenue / Expense -->
+    <menuitem id="menu_action_report_multicurrency_revaluation"
+              name="Unrealized Currency Gains/Losses"
+              parent="account.account_reports_management_menu"
+              action="action_open_report_multicurrency_revaluation"
+              groups="account.group_account_readonly"
+              sequence="15"/>
     <menuitem id="menu_action_report_deferred_revenue"
               name="Deferred Revenue"
               parent="account.account_reports_management_menu"
               action="action_open_report_deferred_revenue"
               groups="account.group_account_readonly"
-              sequence="10"/>
+              sequence="20"/>
     <menuitem id="menu_action_report_deferred_expense"
               name="Deferred Expense"
               parent="account.account_reports_management_menu"
               action="action_open_report_deferred_expense"
               groups="account.group_account_readonly"
-              sequence="11"/>
+              sequence="21"/>
 
     <!-- Configuration -> Accounting -> Reporting -> Accounting Reports & Scheduled Reports -->
     <menuitem id="menu_action_account_report_editor"

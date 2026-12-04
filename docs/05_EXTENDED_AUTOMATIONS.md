@@ -6,7 +6,7 @@ This chapter covers month-end closing automations (`ansis_account_reports`) and 
 
 ## 1. Multicurrency Revaluation (`ansis.multicurrency.revaluation.report.handler`)
 
-Open **Reporting → Audit Reports → Unrealized Currency Gains/Losses**:
+Open **Reporting → Management → Unrealized Currency Gains/Losses**:
 
 - Computes open foreign-currency balances per currency and account (`Balance in Foreign Currency`, `Rate`, `Balance at Closing Rate`, `Historical Balance`, and `Adjustment`).
 - Click **Adjustment Entry** in the report toolbar to launch `account.multicurrency.revaluation.wizard`:

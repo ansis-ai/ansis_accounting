@@ -87,6 +87,11 @@ class TestExtendedReports(AccountTestInvoicingCommon):
         self.assertEqual(inv.state, "posted")
 
         rep = self.env.ref("ansis_account_reports.multicurrency_revaluation_report")
+        fx_menu = self.env.ref("ansis_account_reports.menu_action_report_multicurrency_revaluation")
+        self.assertEqual(
+            fx_menu.parent_id,
+            self.env.ref("account.account_reports_management_menu"),
+        )
         info = self.env["account.report"].get_report_information(
             rep.id,
             {"date": {"filter": "custom", "date_to": "2025-06-30"}, "unfold_all": True},
