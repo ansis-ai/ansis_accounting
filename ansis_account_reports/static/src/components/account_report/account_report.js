@@ -1,16 +1,16 @@
 /** @odoo-module **/
 
 import { Component, onWillStart, useState } from "@odoo/owl";
+import { Breadcrumbs } from "@web/search/breadcrumbs/breadcrumbs";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 
 export class AccountReportViewer extends Component {
     static template = "ansis_account_reports.AccountReportViewer";
+    static components = { Breadcrumbs };
     static props = {
-        action: { type: Object, optional: true },
-        actionId: { type: Number, optional: true },
-        className: { type: String, optional: true },
-        updateActionState: { type: Function, optional: true },
+        ...standardActionServiceProps,
     };
 
     setup() {
@@ -32,6 +32,7 @@ export class AccountReportViewer extends Component {
             lines: [],
             annotations: {},
             customButtons: [],
+            inlineLedgers: {},
             searchText: "",
             annotationModal: {
                 open: false,
@@ -50,7 +51,22 @@ export class AccountReportViewer extends Component {
         return this.state.customHandlerModelName === "ansis.general.ledger.report.handler";
     }
 
-    async reloadReport(overrideOptions = null) {
+    get breadcrumbs() {
+        return this.env.config?.breadcrumbs || [];
+    }
+
+    get canGoBack() {
+        return this.breadcrumbs.length > 1;
+    }
+
+    async goBack() {
+        const crumbs = this.breadcrumbs;
+        if (crumbs.length > 1) {
+            await crumbs[crumbs.length - 2]?.onSelected?.();
+        }
+    }
+
+    async reloadReport(overrideOptions = null, { keepInlineLedgers = false } = {}) {
         if (!this.reportId) {
             const reps = await this.orm.searchRead("account.report", [], ["id"], { limit: 1 });
             if (reps.length) this.reportId = reps[0].id;
@@ -76,6 +92,22 @@ export class AccountReportViewer extends Component {
             this.state.annotations = data.annotations || {};
             this.state.customButtons = data.custom_buttons || [];
             this.state.searchText = data.options?.search || "";
+            if (!keepInlineLedgers) {
+                this.state.inlineLedgers = {};
+            }
+
+            if (this.props.action) {
+                this.props.action.params = {
+                    ...(this.props.action.params || {}),
+                    report_id: data.report_id,
+                    options: data.options,
+                };
+            }
+            const currentActionName = this.props.action?.name || "";
+            const displayName = currentActionName.startsWith(data.report_name)
+                ? currentActionName
+                : data.report_name;
+            this.env.config?.setDisplayName?.(displayName);
         } finally {
             this.state.loading = false;
         }
@@ -184,7 +216,109 @@ export class AccountReportViewer extends Component {
             unfold_all: false,
             unfolded_lines: [...current],
         };
-        await this.reloadReport(nextOpts);
+        await this.reloadReport(nextOpts, { keepInlineLedgers: true });
+    }
+
+    canInlineExpandLedger(line) {
+        return Boolean(line?.account_id && !this.isGeneralLedger && !line.unfoldable);
+    }
+
+    isAccountLedgerOpen(line) {
+        return Boolean(this.state.inlineLedgers[line.id]?.open);
+    }
+
+    getInlineLedger(line) {
+        return this.state.inlineLedgers[line.id] || null;
+    }
+
+    async toggleAccountLedger(line) {
+        if (!this.canInlineExpandLedger(line)) return;
+        const existing = this.state.inlineLedgers[line.id];
+        if (existing?.open) {
+            existing.open = false;
+            return;
+        }
+        this.state.inlineLedgers[line.id] = {
+            open: true,
+            loading: true,
+            accountId: line.account_id,
+            lines: [],
+            totalCount: 0,
+            limit: 20,
+            offset: 0,
+        };
+        await this.loadAccountLedgerPage(line, 0);
+    }
+
+    async loadAccountLedgerPage(line, offset) {
+        const entry = this.state.inlineLedgers[line.id];
+        if (!entry) return;
+        entry.loading = true;
+        try {
+            const res = await this.orm.call(
+                "account.report",
+                "get_account_ledger_lines",
+                [this.reportId, this.state.options || {}, line.account_id, entry.limit || 20, offset]
+            );
+            entry.lines = res.lines || [];
+            entry.totalCount = res.total_count || 0;
+            entry.limit = res.limit || 20;
+            entry.offset = res.offset || 0;
+        } finally {
+            entry.loading = false;
+        }
+    }
+
+    async changeAccountLedgerPage(line, delta) {
+        const entry = this.state.inlineLedgers[line.id];
+        if (!entry || entry.loading) return;
+        const limit = entry.limit || 20;
+        const nextOffset = Math.max(0, entry.offset + delta * limit);
+        if (nextOffset >= entry.totalCount || nextOffset === entry.offset) return;
+        await this.loadAccountLedgerPage(line, nextOffset);
+    }
+
+    canPrevLedgerPage(ledger) {
+        return Boolean(ledger && !ledger.loading && ledger.offset > 0);
+    }
+
+    canNextLedgerPage(ledger) {
+        return Boolean(ledger && !ledger.loading && ledger.offset + (ledger.limit || 20) < ledger.totalCount);
+    }
+
+    getInlineLedgerRangeLabel(ledger) {
+        if (!ledger || !ledger.totalCount) {
+            return "0 items";
+        }
+        const start = ledger.offset + 1;
+        const end = Math.min(ledger.offset + ledger.lines.length, ledger.totalCount);
+        return `Showing ${start}\u2013${end} of ${ledger.totalCount}`;
+    }
+
+    async openJournalEntry(moveId) {
+        if (!moveId) return;
+        await this.action.doAction({
+            type: "ir.actions.act_window",
+            res_model: "account.move",
+            res_id: moveId,
+            views: [[false, "form"]],
+            target: "current",
+        });
+    }
+
+    getHeaderColClass(col) {
+        return col?.figure_type === "string"
+            ? "text-start text-nowrap pe-3"
+            : "text-end text-nowrap pe-3";
+    }
+
+    getBodyCellClass(cell) {
+        if (cell?.figure_type === "string") {
+            return cell.expression_label === "date"
+                ? "text-start text-nowrap pe-3"
+                : "text-start pe-3 o_ansis_text_cell";
+        }
+        return `text-end text-nowrap pe-3 ${cell?.auditable ? "o_ansis_auditable" : ""}`;
     }
 
     async openAuditCell(line, cell) {

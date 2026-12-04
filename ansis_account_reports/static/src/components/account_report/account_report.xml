@@ -5,7 +5,16 @@
             <!-- Control Toolbar -->
             <div class="o_ansis_report_toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
                 <div class="d-flex align-items-center gap-2">
-                    <h4 class="mb-0 fw-bold" t-esc="state.reportName"/>
+                    <button t-if="canGoBack"
+                            type="button"
+                            class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
+                            title="Back (Alt+B)"
+                            t-on-click="goBack">
+                        <i class="fa fa-arrow-left"/>
+                        <span>Back</span>
+                    </button>
+                    <Breadcrumbs t-if="breadcrumbs.length" breadcrumbs="breadcrumbs"/>
+                    <h4 t-else="" class="mb-0 fw-bold" t-esc="state.reportName"/>
                     <select t-if="(state.options?.available_variants || []).length &gt; 1"
                             class="form-select form-select-sm w-auto"
                             t-att-value="state.options?.selected_variant_id"
@@ -159,7 +168,7 @@
                             <tr>
                                 <th class="ps-3">Line</th>
                                 <t t-foreach="state.columns" t-as="col" t-key="col_index">
-                                    <th class="text-end text-nowrap pe-3">
+                                    <th t-att-class="getHeaderColClass(col)">
                                         <div t-esc="col.name"/>
                                         <small t-if="(state.options?.column_groups || []).length &gt; 1 &amp;&amp; !col.is_growth"
                                                class="text-muted fw-normal"
@@ -183,12 +192,24 @@
                                               t-on-click="() => this.toggleFold(line)">
                                             <i t-attf-class="fa {{line.unfolded ? 'fa-caret-down' : 'fa-caret-right'}}"/>
                                         </span>
-                                        <span t-att-class="line.unfoldable ? 'cursor-pointer' : ''"
+                                        <span t-elif="canInlineExpandLedger(line)"
+                                              class="o_ansis_fold_btn me-2"
+                                              title="Show latest ledger items"
+                                              t-on-click.stop="() => this.toggleAccountLedger(line)">
+                                            <i t-attf-class="fa {{isAccountLedgerOpen(line) ? 'fa-caret-down' : 'fa-caret-right'}}"/>
+                                        </span>
+                                        <span t-if="line.unfoldable"
+                                              class="cursor-pointer"
                                               t-on-click="() => this.toggleFold(line)"
                                               t-esc="line.name"/>
+                                        <span t-elif="canInlineExpandLedger(line)"
+                                              class="cursor-pointer"
+                                              t-on-click="() => this.toggleAccountLedger(line)"
+                                              t-esc="line.name"/>
+                                        <span t-else="" t-esc="line.name"/>
                                     </td>
                                     <t t-foreach="line.columns || []" t-as="cell" t-key="cell_index">
-                                        <td t-attf-class="text-end text-nowrap pe-3 {{cell.auditable ? 'o_ansis_auditable' : ''}}"
+                                        <td t-att-class="getBodyCellClass(cell)"
                                             t-on-click="() => this.openAuditCell(line, cell)"
                                             t-esc="cell.name"/>
                                     </t>
@@ -209,6 +230,74 @@
                                                   class="badge text-bg-info ms-1"
                                                   t-esc="(state.annotations[line.id] || []).length"/>
                                         </button>
+                                    </td>
+                                </tr>
+                                <tr t-if="isAccountLedgerOpen(line)" class="o_ansis_inline_ledger_row">
+                                    <t t-set="ledger" t-value="getInlineLedger(line)"/>
+                                    <td t-att-colspan="state.columns.length + 2" class="p-0">
+                                        <div class="o_ansis_inline_ledger_panel px-4 py-2 border-top border-bottom">
+                                            <div t-if="ledger.loading" class="text-muted py-2">
+                                                Loading latest journal items...
+                                            </div>
+                                            <div t-elif="!ledger.lines.length" class="text-muted py-2">
+                                                No journal items match the active filters.
+                                            </div>
+                                            <div t-else="" class="table-responsive">
+                                                <table class="table table-sm table-borderless mb-2 align-middle">
+                                                    <thead class="border-bottom text-muted">
+                                                        <tr>
+                                                            <th class="text-nowrap">Date</th>
+                                                            <th class="text-nowrap">Journal Entry</th>
+                                                            <th>Partner</th>
+                                                            <th>Label</th>
+                                                            <th class="text-end text-nowrap">Debit</th>
+                                                            <th class="text-end text-nowrap">Credit</th>
+                                                            <th class="text-end text-nowrap">Balance</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr t-foreach="ledger.lines" t-as="item" t-key="item.id" class="border-bottom">
+                                                            <td class="text-nowrap" t-esc="item.date"/>
+                                                            <td class="text-nowrap">
+                                                                <a href="#"
+                                                                   class="text-decoration-none fw-medium"
+                                                                   t-on-click.prevent="() => this.openJournalEntry(item.move_id)"
+                                                                   t-esc="item.move_name"/>
+                                                            </td>
+                                                            <td class="o_ansis_text_cell" t-esc="item.partner_name"/>
+                                                            <td class="o_ansis_text_cell" t-esc="item.label"/>
+                                                            <td class="text-end text-nowrap" t-esc="item.debit_formatted"/>
+                                                            <td class="text-end text-nowrap" t-esc="item.credit_formatted"/>
+                                                            <td class="text-end text-nowrap" t-esc="item.balance_formatted"/>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
+                                                <span class="text-muted small" t-esc="getInlineLedgerRangeLabel(ledger)"/>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="btn-group btn-group-sm" t-if="ledger.totalCount &gt; (ledger.limit || 20)">
+                                                        <button type="button"
+                                                                class="btn btn-outline-secondary"
+                                                                t-att-disabled="!canPrevLedgerPage(ledger)"
+                                                                t-on-click="() => this.changeAccountLedgerPage(line, -1)">
+                                                            Prev
+                                                        </button>
+                                                        <button type="button"
+                                                                class="btn btn-outline-secondary"
+                                                                t-att-disabled="!canNextLedgerPage(ledger)"
+                                                                t-on-click="() => this.changeAccountLedgerPage(line, 1)">
+                                                            Next
+                                                        </button>
+                                                    </div>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-primary"
+                                                            t-on-click="() => this.openAccountGeneralLedger(line)">
+                                                        Open Full General Ledger
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
                             </t>
