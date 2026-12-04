@@ -236,6 +236,30 @@
                                     <t t-set="ledger" t-value="getInlineLedger(line)"/>
                                     <td t-att-colspan="state.columns.length + 2" class="p-0">
                                         <div class="o_ansis_inline_ledger_panel px-4 py-2 border-top border-bottom">
+                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-2 border-bottom">
+                                                <span class="text-muted small" t-esc="getInlineLedgerRangeLabel(ledger)"/>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="btn-group btn-group-sm" t-if="ledger.totalCount &gt; (ledger.limit || 20)">
+                                                        <button type="button"
+                                                                class="btn btn-outline-secondary"
+                                                                t-att-disabled="!canPrevLedgerPage(ledger)"
+                                                                t-on-click="() => this.changeAccountLedgerPage(line, -1)">
+                                                            Prev
+                                                        </button>
+                                                        <button type="button"
+                                                                class="btn btn-outline-secondary"
+                                                                t-att-disabled="!canNextLedgerPage(ledger)"
+                                                                t-on-click="() => this.changeAccountLedgerPage(line, 1)">
+                                                            Next
+                                                        </button>
+                                                    </div>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-primary"
+                                                            t-on-click="() => this.openAccountGeneralLedger(line)">
+                                                        Open Full General Ledger
+                                                    </button>
+                                                </div>
+                                            </div>
                                             <div t-if="ledger.loading" class="text-muted py-2">
                                                 Loading latest journal items...
                                             </div>
@@ -243,7 +267,7 @@
                                                 No journal items match the active filters.
                                             </div>
                                             <div t-else="" class="table-responsive">
-                                                <table class="table table-sm table-borderless mb-2 align-middle">
+                                                <table class="table table-sm table-borderless mb-0 align-middle">
                                                     <thead class="border-bottom text-muted">
                                                         <tr>
                                                             <th class="text-nowrap">Date</th>
@@ -272,30 +296,6 @@
                                                         </tr>
                                                     </tbody>
                                                 </table>
-                                            </div>
-                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
-                                                <span class="text-muted small" t-esc="getInlineLedgerRangeLabel(ledger)"/>
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <div class="btn-group btn-group-sm" t-if="ledger.totalCount &gt; (ledger.limit || 20)">
-                                                        <button type="button"
-                                                                class="btn btn-outline-secondary"
-                                                                t-att-disabled="!canPrevLedgerPage(ledger)"
-                                                                t-on-click="() => this.changeAccountLedgerPage(line, -1)">
-                                                            Prev
-                                                        </button>
-                                                        <button type="button"
-                                                                class="btn btn-outline-secondary"
-                                                                t-att-disabled="!canNextLedgerPage(ledger)"
-                                                                t-on-click="() => this.changeAccountLedgerPage(line, 1)">
-                                                            Next
-                                                        </button>
-                                                    </div>
-                                                    <button type="button"
-                                                            class="btn btn-sm btn-outline-primary"
-                                                            t-on-click="() => this.openAccountGeneralLedger(line)">
-                                                        Open Full General Ledger
-                                                    </button>
-                                                </div>
                                             </div>
                                         </div>
                                     </td>

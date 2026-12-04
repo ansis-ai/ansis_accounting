@@ -6,6 +6,15 @@
             <div class="o_ansis_bank_rec_header d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
                 <div class="d-flex align-items-center gap-3">
                     <h4 class="mb-0 fw-bold" t-esc="state.journal.name || 'Bank Reconciliation'"/>
+                    <span t-if="state.journal.active_statement_name"
+                          class="badge text-bg-info d-inline-flex align-items-center gap-1">
+                        <span t-esc="state.journal.active_statement_name"/>
+                        <button type="button"
+                                class="btn-close btn-close-white"
+                                style="font-size: 0.6rem;"
+                                title="Show all statements"
+                                t-on-click="clearStatementFilter"/>
+                    </span>
                     <span class="badge text-bg-light border">
                         Balance: <strong t-esc="formatMoney(state.journal.current_balance)"/>
                     </span>
@@ -57,6 +66,16 @@
                             t-on-click="bulkAutoValidate">
                         <i class="fa fa-magic me-1"/>Auto-Validate
                     </button>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="View Switcher">
+                        <button type="button" class="btn btn-primary active" title="Reconciliation View">
+                            <i class="fa fa-columns me-1"/>Reconciliation
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary"
+                                title="Statement Line List View"
+                                t-on-click="openListView">
+                            <i class="fa fa-list me-1"/>List
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -344,9 +363,10 @@
 
                         <!-- Tab 1: Match Existing Entries -->
                         <div t-if="state.activeTab === 'match'">
-                            <div class="d-flex flex-wrap gap-2 mb-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                                 <input type="text"
                                        class="form-control form-control-sm flex-grow-1"
+                                       style="min-width: 180px;"
                                        placeholder="Search invoice, bill, payment, partner, reference..."
                                        t-model="state.matchQuery"
                                        t-on-change="onMatchSearchChange"/>
@@ -366,6 +386,26 @@
                                     <button type="button"
                                             t-attf-class="btn {{state.matchFilterMode === 'partner' ? 'btn-secondary' : 'btn-outline-secondary'}}"
                                             t-on-click="() => this.setMatchFilterMode('partner')">Same Partner</button>
+                                </div>
+                                <div t-if="state.matchTotalCount &gt; 0"
+                                     class="d-flex align-items-center gap-2 ms-auto small text-muted text-nowrap">
+                                    <span>
+                                        <strong t-esc="matchPageStart"/>–<strong t-esc="matchPageEnd"/> / <strong t-esc="state.matchTotalCount"/>
+                                    </span>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                t-att-disabled="state.matchOffset &lt;= 0"
+                                                t-on-click="prevMatchPage">
+                                            Previous
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                t-att-disabled="state.matchOffset + state.matchLimit &gt;= state.matchTotalCount"
+                                                t-on-click="nextMatchPage">
+                                            Next
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                             <div class="table-responsive border rounded">
@@ -415,29 +455,6 @@
                                         </t>
                                     </tbody>
                                 </table>
-                            </div>
-                            <div t-if="state.matchTotalCount &gt; 0"
-                                 class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 small text-muted">
-                                <span>
-                                    Showing <strong t-esc="matchPageStart"/>–<strong t-esc="matchPageEnd"/> of <strong t-esc="state.matchTotalCount"/>
-                                </span>
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <button type="button"
-                                            class="btn btn-outline-secondary"
-                                            t-att-disabled="state.matchOffset &lt;= 0"
-                                            t-on-click="prevMatchPage">
-                                        Previous
-                                    </button>
-                                    <span class="btn btn-outline-secondary disabled">
-                                        Page <t t-esc="matchPageNumber"/> / <t t-esc="matchTotalPages"/>
-                                    </span>
-                                    <button type="button"
-                                            class="btn btn-outline-secondary"
-                                            t-att-disabled="state.matchOffset + state.matchLimit &gt;= state.matchTotalCount"
-                                            t-on-click="nextMatchPage">
-                                        Next
-                                    </button>
-                                </div>
                             </div>
                         </div>
 

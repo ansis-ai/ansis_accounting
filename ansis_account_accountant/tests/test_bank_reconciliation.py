@@ -289,8 +289,63 @@ class TestBankReconciliation(AccountTestInvoicingCommon):
         self.assertEqual(detail["line"]["suggestion"]["rule_type"], "smart_match")
         self.assertIn("Payment", detail["line"]["suggestion"]["model_name"])
 
-        # Pagination & payment filter mode
-        page = service.search_match_entries_paginated(target_st.id, filter_mode="payment", limit=50, offset=0)
-        self.assertEqual(page["limit"], 50)
+        # Default page size is 20; pagination & payment filter mode work as expected
+        self.assertEqual(detail["match_candidates_limit"], 20)
+        page = service.search_match_entries_paginated(target_st.id, filter_mode="payment", offset=0)
+        self.assertEqual(page["limit"], 20)
         self.assertGreaterEqual(page["total_count"], 1)
         self.assertTrue(all(item["match_kind"] == "payment" for item in page["items"]))
+        single_page = service.search_match_entries_paginated(target_st.id, filter_mode="payment", limit=1, offset=0)
+        self.assertEqual(single_page["limit"], 1)
+        self.assertEqual(len(single_page["items"]), 1)
+
+    def test_bank_statement_drilldown_and_line_list_actions(self):
+        journal = self.company_data["default_journal_bank"]
+        stmt = self.env["account.bank.statement"].create(
+            {
+                "name": "DBS NOV 2026",
+                "journal_id": journal.id,
+                "date": date(2025, 5, 10),
+            }
+        )
+        st_line = self.env["account.bank.statement.line"].create(
+            {
+                "journal_id": journal.id,
+                "statement_id": stmt.id,
+                "date": date(2025, 5, 10),
+                "payment_ref": "Customer Giro Receipt",
+                "amount": 150.0,
+            }
+        )
+
+        journal_action = journal.open_action()
+        self.assertEqual(journal_action["type"], "ir.actions.act_window")
+        self.assertEqual(journal_action["res_model"], "account.bank.statement.line")
+        self.assertEqual(journal_action["context"]["default_journal_id"], journal.id)
+
+        stmt_lines_action = stmt.action_open_statement_lines()
+        self.assertEqual(stmt_lines_action["res_model"], "account.bank.statement.line")
+        self.assertIn(("statement_id", "=", stmt.id), stmt_lines_action["domain"])
+
+        stmt_form_action = stmt.action_open_statement_form()
+        self.assertEqual(stmt_form_action["res_model"], "account.bank.statement")
+        self.assertEqual(stmt_form_action["res_id"], stmt.id)
+
+        line_rec_action = st_line.action_open_reconcile_line()
+        self.assertEqual(line_rec_action["type"], "ir.actions.client")
+        self.assertEqual(line_rec_action["tag"], "ansis_bank_reconciliation")
+        self.assertEqual(line_rec_action["params"]["st_line_id"], st_line.id)
+        self.assertEqual(line_rec_action["params"]["status"], "unreconciled")
+
+        empty_line_model = self.env["account.bank.statement.line"].with_context(default_journal_id=journal.id)
+        ws_action = empty_line_model.action_open_reconciliation_workspace()
+        self.assertEqual(ws_action["type"], "ir.actions.client")
+        self.assertEqual(ws_action["tag"], "ansis_bank_reconciliation")
+        self.assertEqual(ws_action["params"]["journal_id"], journal.id)
+
+        ws_data = self.env["ansis.bank.rec.service"].get_workspace_data(
+            journal.id,
+            filters={"statement_id": stmt.id, "focus_line_id": st_line.id},
+        )
+        self.assertEqual(ws_data["journal"]["active_statement_name"], stmt.name)
+        self.assertIn(st_line.id, [line["id"] for line in ws_data["lines"]])

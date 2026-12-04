@@ -21,6 +21,8 @@ export class BankReconciliationWorkspace extends Component {
         const params = this.props.action?.params || {};
         const ctx = this.props.action?.context || {};
         this.journalId = params.journal_id || ctx.default_journal_id || ctx.active_id || false;
+        this.initialLineId = params.st_line_id || ctx.default_st_line_id || null;
+        this.statementId = params.statement_id || ctx.default_statement_id || false;
 
         this.state = useState({
             loading: true,
@@ -32,8 +34,9 @@ export class BankReconciliationWorkspace extends Component {
             accounts: [],
             taxes: [],
             filters: {
-                status: "unreconciled",
+                status: params.status || "unreconciled",
                 search: "",
+                statement_id: this.statementId || false,
             },
             selectedLineId: null,
             lineDetail: null,
@@ -42,7 +45,7 @@ export class BankReconciliationWorkspace extends Component {
             matchQuery: "",
             matchFilterMode: "all",
             matchCandidates: [],
-            matchLimit: 50,
+            matchLimit: 20,
             matchOffset: 0,
             matchTotalCount: 0,
             checkedIds: new Set(),
@@ -66,7 +69,7 @@ export class BankReconciliationWorkspace extends Component {
         });
 
         onWillStart(async () => {
-            await this.loadWorkspace();
+            await this.loadWorkspace(this.initialLineId);
         });
     }
 
@@ -179,10 +182,14 @@ export class BankReconciliationWorkspace extends Component {
 
         this.state.loading = true;
         try {
+            const filters = {
+                ...this.state.filters,
+                focus_line_id: preferredLineId || false,
+            };
             const data = await this.orm.call(
                 "ansis.bank.rec.service",
                 "get_workspace_data",
-                [this.journalId, this.state.filters]
+                [this.journalId, filters]
             );
             this.state.journal = data.journal;
             this.state.lines = data.lines;
@@ -234,6 +241,7 @@ export class BankReconciliationWorkspace extends Component {
         );
         this.state.lineDetail = detail;
         this.state.matchCandidates = detail.match_candidates || [];
+        this.state.matchLimit = detail.match_candidates_limit || 20;
         this.state.matchTotalCount =
             detail.match_candidates_total ?? this.state.matchCandidates.length;
         if (detail.line.is_reconciled) {
@@ -260,6 +268,25 @@ export class BankReconciliationWorkspace extends Component {
     async onSearchInput(ev) {
         this.state.filters.search = ev.target.value;
         await this.loadWorkspace();
+    }
+
+    async clearStatementFilter() {
+        this.state.filters.statement_id = false;
+        this.statementId = false;
+        await this.loadWorkspace();
+    }
+
+    async openListView() {
+        if (!this.journalId) return;
+        const actionDesc = await this.orm.call(
+            "account.journal",
+            "action_open_bank_transactions",
+            [[this.journalId]],
+            { statement_id: this.state.filters.statement_id || false }
+        );
+        if (actionDesc) {
+            await this.action.doAction(actionDesc);
+        }
     }
 
     async refreshMatchCandidates() {
