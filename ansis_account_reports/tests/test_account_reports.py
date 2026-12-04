@@ -337,3 +337,30 @@ class TestAccountReports(AccountTestInvoicingCommon):
         self.assertTrue(
             pdf_bytes.startswith(b"%PDF") or b"Profit and Loss" in pdf_bytes
         )
+
+    def test_open_general_ledger_from_account_row(self):
+        self._post_sample_activity()
+        Report = self.env["account.report"]
+        bs_report = self.env.ref("ansis_account_reports.balance_sheet_report")
+        bs_info = Report.get_report_information(
+            bs_report.id,
+            {"date": {"filter": "custom", "date_to": "2025-06-30"}, "unfold_all": True},
+        )
+        acc_lines = [l for l in bs_info["lines"] if l.get("account_id")]
+        self.assertTrue(acc_lines)
+
+        target_account_id = acc_lines[0]["account_id"]
+        act = Report.open_general_ledger_for_account(bs_info["options"], target_account_id)
+        self.assertEqual(act["type"], "ir.actions.client")
+        self.assertEqual(act["tag"], "ansis_account_report")
+        gl_opts = act["params"]["options"]
+        self.assertEqual(gl_opts["selected_account_ids"], [target_account_id])
+        self.assertEqual(gl_opts["unfolded_lines"], [f"gl_acc:{target_account_id}"])
+
+        gl_info = Report.get_report_information(act["params"]["report_id"], gl_opts)
+        self.assertEqual(gl_info["custom_handler_model_name"], "ansis.general.ledger.report.handler")
+        gl_acc_rows = [l for l in gl_info["lines"] if l["id"].startswith("gl_acc:")]
+        self.assertEqual(len(gl_acc_rows), 1)
+        self.assertEqual(gl_acc_rows[0]["account_id"], target_account_id)
+        self.assertTrue(gl_acc_rows[0]["unfolded"])
+        self.assertTrue(any(l["id"].startswith("gl_aml:") for l in gl_info["lines"]))

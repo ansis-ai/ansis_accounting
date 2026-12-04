@@ -166,7 +166,7 @@
                                                t-esc="col.column_group_label"/>
                                     </th>
                                 </t>
-                                <th style="width: 48px;"/>
+                                <th style="width: 76px;"/>
                             </tr>
                         </thead>
                         <tbody>
@@ -192,11 +192,18 @@
                                             t-on-click="() => this.openAuditCell(line, cell)"
                                             t-esc="cell.name"/>
                                     </t>
-                                    <td class="text-end pe-2">
+                                    <td class="text-end text-nowrap pe-2">
+                                        <button t-if="line.account_id &amp;&amp; !isGeneralLedger"
+                                                type="button"
+                                                class="btn btn-sm btn-link p-0 me-2 text-muted"
+                                                title="General Ledger"
+                                                t-on-click.stop="() => this.openAccountGeneralLedger(line)">
+                                            <i class="fa fa-book"/>
+                                        </button>
                                         <button type="button"
                                                 class="btn btn-sm btn-link p-0 text-muted"
                                                 title="Annotations"
-                                                t-on-click="() => this.openAnnotationModal(line)">
+                                                t-on-click.stop="() => this.openAnnotationModal(line)">
                                             <i class="fa fa-comment-o"/>
                                             <span t-if="(state.annotations[line.id] || []).length"
                                                   class="badge text-bg-info ms-1"

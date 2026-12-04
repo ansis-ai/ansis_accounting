@@ -336,6 +336,7 @@ class AccountReport(models.Model):
             ],
             "selected_journal_ids": selected_journal_ids,
             "selected_partner_ids": selected_partner_ids,
+            "selected_account_ids": [int(a) for a in (previous_options.get("selected_account_ids") or [])],
             "analytic_accounts": analytic_accounts,
             "analytic_account_ids": selected_analytic_ids,
             "available_budgets": available_budgets,
@@ -940,6 +941,7 @@ class AccountReport(models.Model):
                     "columns": cols_out,
                     "groupby_field": groupby_field,
                     "groupby_res_id": rec.id,
+                    "account_id": rec.id if groupby_field == "account_id" else False,
                     "report_line_id": report_line.id,
                 }
             )
@@ -1161,6 +1163,7 @@ class AccountReport(models.Model):
         return {
             "report_id": active_report.id,
             "report_name": active_report.name,
+            "custom_handler_model_name": active_report.custom_handler_model_name or "",
             "options": options,
             "columns": options["columns"],
             "lines": lines,
@@ -1227,6 +1230,60 @@ class AccountReport(models.Model):
                 [False, "form"],
             ],
             "domain": domain,
+        }
+
+    @api.model
+    def open_general_ledger_for_account(self, options, account_id):
+        gl_report = self.env.ref("ansis_account_reports.general_ledger_report", raise_if_not_found=False)
+        if not gl_report:
+            gl_report = self.search(
+                [("custom_handler_model_name", "=", "ansis.general.ledger.report.handler")],
+                limit=1,
+            )
+        if not gl_report:
+            raise UserError(_("General Ledger report not found."))
+
+        account = self.env["account.account"].browse(int(account_id)).exists()
+        if not account:
+            raise UserError(_("Account not found."))
+
+        src_opts = options or {}
+        src_date = src_opts.get("date") or {}
+        d_to = (
+            fields.Date.to_date(src_date.get("date_to"))
+            if src_date.get("date_to")
+            else fields.Date.context_today(self)
+        )
+        if src_date.get("date_from"):
+            d_from = fields.Date.to_date(src_date.get("date_from"))
+        else:
+            d_from = self.env.company.compute_fiscalyear_dates(d_to)["date_from"]
+
+        gl_options = {
+            "date": {
+                "filter": "custom",
+                "mode": "range",
+                "date_from": d_from.isoformat(),
+                "date_to": d_to.isoformat(),
+            },
+            "company_ids": list(src_opts.get("company_ids") or [self.env.company.id]),
+            "selected_journal_ids": list(src_opts.get("selected_journal_ids") or []),
+            "all_entries": bool(src_opts.get("all_entries", False)),
+            "analytic_account_ids": list(src_opts.get("analytic_account_ids") or []),
+            "selected_account_ids": [account.id],
+            "search": account.display_name,
+            "unfolded_lines": [f"gl_acc:{account.id}"],
+            "unfold_all": False,
+            "hide_0_lines": False,
+        }
+        return {
+            "type": "ir.actions.client",
+            "tag": "ansis_account_report",
+            "name": _("General Ledger: %s", account.display_name),
+            "params": {
+                "report_id": gl_report.id,
+                "options": gl_options,
+            },
         }
 
     @api.model

@@ -21,10 +21,12 @@ export class AccountReportViewer extends Component {
         const params = this.props.action?.params || {};
         const ctx = this.props.action?.context || {};
         this.reportId = params.report_id || ctx.default_report_id || ctx.active_id || false;
+        this.initialOptions = params.options || ctx.initial_options || null;
 
         this.state = useState({
             loading: true,
             reportName: "Accounting Report",
+            customHandlerModelName: "",
             options: null,
             columns: [],
             lines: [],
@@ -40,8 +42,12 @@ export class AccountReportViewer extends Component {
         });
 
         onWillStart(async () => {
-            await this.reloadReport();
+            await this.reloadReport(this.initialOptions);
         });
+    }
+
+    get isGeneralLedger() {
+        return this.state.customHandlerModelName === "ansis.general.ledger.report.handler";
     }
 
     async reloadReport(overrideOptions = null) {
@@ -63,6 +69,7 @@ export class AccountReportViewer extends Component {
             );
             this.reportId = data.report_id;
             this.state.reportName = data.report_name;
+            this.state.customHandlerModelName = data.custom_handler_model_name || "";
             this.state.options = data.options;
             this.state.columns = data.columns;
             this.state.lines = data.lines;
@@ -158,6 +165,7 @@ export class AccountReportViewer extends Component {
     async onSearchChange() {
         const nextOpts = {
             ...this.state.options,
+            selected_account_ids: [],
             search: this.state.searchText,
         };
         await this.reloadReport(nextOpts);
@@ -191,6 +199,18 @@ export class AccountReportViewer extends Component {
                 cell.column_group_key,
                 cell.expression_label,
             ]
+        );
+        if (act) {
+            await this.action.doAction(act);
+        }
+    }
+
+    async openAccountGeneralLedger(line) {
+        if (!line?.account_id) return;
+        const act = await this.orm.call(
+            "account.report",
+            "open_general_ledger_for_account",
+            [this.state.options || {}, line.account_id]
         );
         if (act) {
             await this.action.doAction(act);

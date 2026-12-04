@@ -34,8 +34,12 @@ class AnsisGeneralLedgerReportHandler(models.AbstractModel):
             if acc:
                 period_map[acc.id] = (float(deb or 0.0), float(cred or 0.0))
 
-        acc_ids = sorted(set(init_map.keys()) | set(period_map.keys()))
-        accounts = self.env["account.account"].browse(acc_ids).sorted(
+        selected_account_ids = {int(a) for a in (options.get("selected_account_ids") or [])}
+        if selected_account_ids:
+            acc_ids = sorted(selected_account_ids)
+        else:
+            acc_ids = sorted(set(init_map.keys()) | set(period_map.keys()))
+        accounts = self.env["account.account"].browse(acc_ids).exists().sorted(
             key=lambda a: (a.code or "", a.name or "")
         )
 
@@ -43,14 +47,21 @@ class AnsisGeneralLedgerReportHandler(models.AbstractModel):
         tot_deb = 0.0
         tot_cred = 0.0
         tot_bal = 0.0
+        line_limit = 2000 if len(accounts) == 1 else 200
 
         for acc in accounts:
-            if search_q and search_q not in (acc.display_name or "").lower():
+            if search_q and not selected_account_ids and search_q not in (acc.display_name or "").lower():
                 continue
             init_bal = init_map.get(acc.id, 0.0)
             p_deb, p_cred = period_map.get(acc.id, (0.0, 0.0))
             end_bal = init_bal + p_deb - p_cred
-            if options.get("hide_0_lines") and abs(init_bal) < 1e-6 and abs(p_deb) < 1e-6 and abs(p_cred) < 1e-6:
+            if (
+                options.get("hide_0_lines")
+                and acc.id not in selected_account_ids
+                and abs(init_bal) < 1e-6
+                and abs(p_deb) < 1e-6
+                and abs(p_cred) < 1e-6
+            ):
                 continue
 
             tot_deb += p_deb
@@ -86,6 +97,7 @@ class AnsisGeneralLedgerReportHandler(models.AbstractModel):
                     level=1,
                     unfoldable=True,
                     unfolded=is_unfolded,
+                    account_id=acc.id,
                 )
             )
 
@@ -111,10 +123,12 @@ class AnsisGeneralLedgerReportHandler(models.AbstractModel):
                     )
 
                 running = init_bal
+                acc_dom = period_dom + [("account_id", "=", acc.id)]
+                total_aml_count = Aml.search_count(acc_dom)
                 amls = Aml.search(
-                    period_dom + [("account_id", "=", acc.id)],
+                    acc_dom,
                     order="date asc, move_id asc, id asc",
-                    limit=200,
+                    limit=line_limit,
                 )
                 for aml in amls:
                     running += aml.balance
@@ -145,6 +159,29 @@ class AnsisGeneralLedgerReportHandler(models.AbstractModel):
                         )
                     )
 
+                if total_aml_count > line_limit:
+                    more_cols = []
+                    for c in options["columns"]:
+                        lbl = c["expression_label"]
+                        if lbl in ("date", "communication", "partner_name"):
+                            more_cols.append(self._make_str_col("", c))
+                        elif lbl == "balance":
+                            more_cols.append(self._make_col(report, end_bal, c, auditable=True))
+                        else:
+                            more_cols.append(self._make_col(report, 0.0, c, blank_if_zero=True))
+                    lines.append(
+                        self._make_line(
+                            f"gl_more:{acc.id}",
+                            _(
+                                "... and %s more journal items (click balance to view all)",
+                                total_aml_count - line_limit,
+                            ),
+                            more_cols,
+                            level=3,
+                            parent_id=line_key,
+                        )
+                    )
+
         total_cols = []
         for c in options["columns"]:
             lbl = c["expression_label"]
@@ -163,7 +200,7 @@ class AnsisGeneralLedgerReportHandler(models.AbstractModel):
 
     def _get_audit_domain(self, report, options, line_key, period, expression_label=None):
         dom = report._get_period_domain(options, period, "strict_range")
-        if line_key.startswith("gl_acc:"):
+        if line_key.startswith("gl_acc:") or line_key.startswith("gl_more:"):
             dom.append(("account_id", "=", int(line_key.split(":")[1])))
         elif line_key.startswith("gl_aml:"):
             dom = [("id", "=", int(line_key.split(":")[1]))]
